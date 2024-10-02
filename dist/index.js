@@ -12,11 +12,11 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-// server/index.ts or server/app.ts
 const express_1 = __importDefault(require("express"));
 const sequelize_1 = __importDefault(require("./config/sequelize")); // Import the correctly configured sequelize instance
 const app = (0, express_1.default)();
 app.use(express_1.default.json());
+// Health check route
 app.get("/health", (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         yield sequelize_1.default.authenticate();
@@ -39,6 +39,16 @@ app.get("/health", (req, res) => __awaiter(void 0, void 0, void 0, function* () 
         }
     }
 }));
+// Sync the models with the database
+const syncDatabase = () => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        yield sequelize_1.default.sync({ alter: true }); // Use `alter: true` cautiously in development
+        console.log("Models are in sync with the database.");
+    }
+    catch (error) {
+        console.error("Error syncing models:", error);
+    }
+});
 // Error handling middleware
 app.use((err, req, res, next) => {
     console.error(err.stack);
@@ -48,6 +58,11 @@ app.use((err, req, res, next) => {
     });
 });
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-    console.log(`Server listening on port ${PORT}`);
+// Start the server and sync the database
+const startServer = () => __awaiter(void 0, void 0, void 0, function* () {
+    yield syncDatabase(); // Wait for the database to sync before starting the server
+    app.listen(PORT, () => {
+        console.log(`Server listening on port ${PORT}`);
+    });
 });
+startServer();
