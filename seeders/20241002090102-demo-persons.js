@@ -3,7 +3,7 @@ const { v4: uuidv4 } = require("uuid");
 
 module.exports = {
   async up(queryInterface, Sequelize) {
-    await queryInterface.bulkInsert("Persons", [
+    await queryInterface.bulkInsert("People", [
       {
         id: uuidv4(), // Generate a new UUID
         name: "Person 1",
@@ -26,6 +26,6 @@ module.exports = {
   },
 
   async down(queryInterface, Sequelize) {
-    await queryInterface.bulkDelete("Persons", null, {});
+    await queryInterface.bulkDelete("People", null, {});
   },
 };

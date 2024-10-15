@@ -1,25 +1,40 @@
-import sequelize from "../config/sequelize"; // Adjust the import based on your project structure
-import { Person } from "./person";
-import { Transaction } from "./transaction";
-import { Category } from "./category";
-import { Account } from "./account";
-import Tag from "./tag";
-import TransactionTag from "./transactiontag";
+import { Sequelize } from 'sequelize';
+import { Category, initCategoryModel } from "./category";
+import { Account, initAccountModel } from "./account";
+import { Person, initPersonModel } from "./person"; // Ensure correct import
+import { Tag, initTagModel } from "./tag";
+import { Transaction, initTransactionModel } from "./transaction";
+import TransactionTag from "./transactiontag"; // Assuming this is a simple join table model
+import sequelize from "../config/sequelize"; // Make sure this path is correct
 
-// Initialize associations
-Person.associate({ Transaction });
-Category.associate({ Transaction });
-Account.associate({ Transaction });
-Tag.associate({ Transaction });
-Transaction.associate({ Person, Category, Account, Tag });
-TransactionTag.associate({ Transaction, Tag });
+// Initialize models
+const initModels = (sequelize: Sequelize) => {
+  initCategoryModel(sequelize);
+  initAccountModel(sequelize);
+  initPersonModel(sequelize); // Ensure this line matches your export
+  initTagModel(sequelize);
+  initTransactionModel(sequelize);
 
-// Sync models if necessary
-sequelize
-  .sync()
-  .then(() => {
-    console.log("Models synchronized successfully.");
-  })
-  .catch((error: any) => {
-    console.error("Error syncing models:", error);
+  // Set up associations
+  // Make sure to pass only the necessary models for association
+  Transaction.associate({ 
+    Category, 
+    Account, 
+    Person, 
+    Tag 
   });
+  Tag.associate({ 
+    Transaction 
+  }); // Associate Tag with Transaction through TransactionTag
+};
+
+// Export all models and initialization function
+export {
+  initModels,
+  Category,
+  Account,
+  Person,
+  Tag,
+  Transaction,
+  TransactionTag,
+};

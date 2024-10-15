@@ -1,8 +1,8 @@
 "use strict";
-
+/** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up(queryInterface, Sequelize) {
-    await queryInterface.createTable("Persons", {
+    await queryInterface.createTable("Accounts", {
       id: {
         allowNull: false,
         primaryKey: true,
@@ -11,7 +11,6 @@ module.exports = {
       },
       name: {
         type: Sequelize.STRING,
-        allowNull: false,
       },
       createdAt: {
         allowNull: false,
@@ -25,8 +24,7 @@ module.exports = {
       },
     });
   },
-
   async down(queryInterface, Sequelize) {
-    await queryInterface.dropTable("Persons");
+    await queryInterface.dropTable("Accounts");
   },
 };

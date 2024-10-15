@@ -1,14 +1,20 @@
 import express, { Express, Request, Response } from "express";
 import sequelize from "./config/sequelize"; // Import the correctly configured sequelize instance
+import cors from "cors"; // Import cors
 
+import { initModels } from "./models/index";
 const app: Express = express();
 
+
+initModels(sequelize);
+app.use(cors());
 app.use(express.json());
+
 
 // Health check route
 app.get("/health", async (req: Request, res: Response) => {
   try {
-    await sequelize.authenticate();
+    await sequelize.authenticate(); // Test database connection
     res.status(200).json({
       message: "Server is running properly and database is connected",
     });
@@ -30,7 +36,7 @@ app.get("/health", async (req: Request, res: Response) => {
 // Sync the models with the database
 const syncDatabase = async () => {
   try {
-    await sequelize.sync({ alter: true }); // Use `alter: true` cautiously in development
+    await sequelize.sync({ alter: true }); // Caution with alter: true in production
     console.log("Models are in sync with the database.");
   } catch (error) {
     console.error("Error syncing models:", error);
@@ -46,7 +52,7 @@ app.use((err: any, req: Request, res: Response, next: Function) => {
   });
 });
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 5000; // Use the PORT from environment or default to 5000
 
 // Start the server and sync the database
 const startServer = async () => {
@@ -56,4 +62,6 @@ const startServer = async () => {
   });
 };
 
-startServer();
+startServer().catch((err) => {
+  console.error("Failed to start the server:", err);
+});

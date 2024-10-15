@@ -3,37 +3,39 @@ import sequelize from "../config/sequelize";
 
 // Define attributes for the Transaction model
 interface TransactionAttributes {
-  id: string; // UUID
+  id: string;
   title: string;
   amount: number;
-  date: string; // Date in string format
-  type: "credit" | "debit"; // Enum values
-  description?: string; // Optional
-  categoryId?: string; // Optional foreign key
-  accountId?: string; // Optional foreign key
-  personId?: string; // Optional foreign key
-  createdAt?: Date; // Optional, auto-generated
-  updatedAt?: Date; // Optional, auto-generated
+  date: Date; // Using Date type for better date handling
+  type: "credit" | "debit";
+  description?: string;
+  categoryId?: string;
+  accountId?: string;
+  personId?: string;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
-// Define the creation attributes, marking some fields as optional
+// Define the creation attributes
 interface TransactionCreationAttributes
   extends Optional<TransactionAttributes, "id" | "createdAt" | "updatedAt"> {}
 
 // Define the Transaction model
-class Transaction extends Model<TransactionAttributes, TransactionCreationAttributes>
-  implements TransactionAttributes {
-  public id!: string; // UUID
+class Transaction
+  extends Model<TransactionAttributes, TransactionCreationAttributes>
+  implements TransactionAttributes
+{
+  public id!: string;
   public title!: string;
   public amount!: number;
-  public date!: string; // Date in string format
-  public type!: "credit" | "debit"; // Enum values
-  public description?: string; // Optional
-  public categoryId?: string; // Optional
-  public accountId?: string; // Optional
-  public personId?: string; // Optional
-  public readonly createdAt!: Date; // Automatically set by Sequelize
-  public readonly updatedAt!: Date; // Automatically set by Sequelize
+  public date!: Date; // Ensure this is a Date type
+  public type!: "credit" | "debit";
+  public description?: string;
+  public categoryId?: string;
+  public accountId?: string;
+  public personId?: string;
+  public readonly createdAt!: Date;
+  public readonly updatedAt!: Date;
 
   // Define associations
   static associate(models: any) {
@@ -76,7 +78,7 @@ const initTransactionModel = (sequelize: any) => {
         allowNull: false,
       },
       date: {
-        type: DataTypes.STRING, // Consider using DataTypes.DATE for date storage
+        type: DataTypes.DATE, // Correctly set to DATE
         allowNull: false,
       },
       type: {
@@ -88,7 +90,7 @@ const initTransactionModel = (sequelize: any) => {
         allowNull: true,
       },
       categoryId: {
-        type: DataTypes.UUID, // Change to UUID
+        type: DataTypes.UUID,
         allowNull: true,
         references: {
           model: "Categories", // Ensure this matches your Category model
@@ -96,7 +98,7 @@ const initTransactionModel = (sequelize: any) => {
         },
       },
       accountId: {
-        type: DataTypes.UUID, // Change to UUID
+        type: DataTypes.UUID,
         allowNull: true,
         references: {
           model: "Accounts", // Ensure this matches your Account model
@@ -104,10 +106,10 @@ const initTransactionModel = (sequelize: any) => {
         },
       },
       personId: {
-        type: DataTypes.UUID, // Change to UUID
+        type: DataTypes.UUID,
         allowNull: true,
         references: {
-          model: "Persons", // Ensure this matches your Person model
+          model: "Person", // Ensure this matches your Person model
           key: "id",
         },
       },
@@ -116,7 +118,7 @@ const initTransactionModel = (sequelize: any) => {
       sequelize,
       modelName: "Transaction",
       tableName: "Transactions",
-      timestamps: true,
+      timestamps: true, // Automatically adds createdAt and updatedAt fields
     }
   );
 };

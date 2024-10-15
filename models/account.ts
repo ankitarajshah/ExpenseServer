@@ -1,3 +1,4 @@
+// Account.ts
 import { Model, DataTypes, Optional } from "sequelize";
 import sequelize from "../config/sequelize"; // Ensure this path is correct
 
@@ -20,37 +21,36 @@ export class Account
   public readonly createdAt!: Date; // Automatically set
   public readonly updatedAt!: Date; // Automatically set
 
-  // Define associations here
   static associate(models: any) {
-    // An Account can have many Transactions
     Account.hasMany(models.Transaction, {
       foreignKey: "accountId",
-      as: "transactions",
+      as: "transactions", // Alias to access associated transactions
     });
   }
-  
 }
 
 // Initialize the Account model
-Account.init(
-  {
-    id: {
-      type: DataTypes.UUID,
-      defaultValue: DataTypes.UUIDV4,
-      primaryKey: true,
-      allowNull: false,
+export const initAccountModel = (sequelizeInstance: any) => {
+  Account.init(
+    {
+      id: {
+        type: DataTypes.UUID,
+        defaultValue: DataTypes.UUIDV4,
+        primaryKey: true,
+        allowNull: false,
+      },
+      name: {
+        type: DataTypes.STRING,
+        allowNull: false,
+      },
     },
-    name: {
-      type: DataTypes.STRING,
-      allowNull: false,
-    },
-  },
-  {
-    sequelize, // Pass the `sequelize` instance
-    modelName: "Account",
-    tableName: "Accounts",
-    timestamps: true, // Automatically manage createdAt and updatedAt
-  }
-);
+    {
+      sequelize: sequelizeInstance, // Pass the `sequelize` instance
+      modelName: "Account",
+      tableName: "Accounts",
+      timestamps: true,
+    }
+  );
+};
 
 export default Account;

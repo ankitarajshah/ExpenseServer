@@ -1,8 +1,8 @@
-'use strict';
+"use strict";
 
 module.exports = {
   async up(queryInterface, Sequelize) {
-    await queryInterface.createTable('Categories', {
+    await queryInterface.createTable("Categories", {
       id: {
         allowNull: false,
         primaryKey: true,
@@ -13,19 +13,20 @@ module.exports = {
         type: Sequelize.STRING,
         allowNull: false,
       },
-      parentId: {
-        type: Sequelize.UUID,
-        allowNull: true,
-        references: {
-          model: 'Categories',
-          key: 'id',
-        },
-        onUpdate: 'CASCADE',
-        onDelete: 'SET NULL',
-      },
       level: {
         type: Sequelize.INTEGER,
         allowNull: false,
+      },
+      parentId: {
+        // Add this for self-referencing
+        type: Sequelize.UUID,
+        allowNull: true,
+        references: {
+          model: "Categories", // Self-reference for hierarchical structure
+          key: "id",
+        },
+        onDelete: "SET NULL", // Optional: handle deletion
+        onUpdate: "CASCADE", // Optional: handle updates
       },
       createdAt: {
         allowNull: false,
@@ -41,6 +42,6 @@ module.exports = {
   },
 
   async down(queryInterface, Sequelize) {
-    await queryInterface.dropTable('Categories');
+    await queryInterface.dropTable("Categories");
   },
 };

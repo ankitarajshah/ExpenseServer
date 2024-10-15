@@ -4,7 +4,7 @@ import sequelize from "../config/sequelize";
 // Define attributes for the Category model
 interface CategoryAttributes {
   id: string; // UUID
-  name: string;
+  name: string; // Category name
   parentId?: string; // UUID for self-referencing
   level: number; // Level of the category
   createdAt?: Date; // Optional, auto-generated
@@ -16,12 +16,10 @@ interface CategoryCreationAttributes
   extends Optional<CategoryAttributes, "id" | "createdAt" | "updatedAt"> {}
 
 // Define the Category model
-class Category
-  extends Model<CategoryAttributes, CategoryCreationAttributes>
-  implements CategoryAttributes
-{
+class Category extends Model<CategoryAttributes, CategoryCreationAttributes>
+  implements CategoryAttributes {
   public id!: string; // UUID
-  public name!: string;
+  public name!: string; // Category name
   public parentId?: string; // UUID for self-referencing
   public level!: number; // Level of the category
   public readonly createdAt!: Date; // Automatically set by Sequelize
@@ -31,13 +29,13 @@ class Category
   static associate(models: any) {
     // Self-referential association for subcategories
     Category.hasMany(models.Category, {
-      as: "subcategories", // Alias for accessing subcategories
       foreignKey: "parentId",
+      as: "subcategories", // Alias for accessing subcategories
     });
-     // Association with Transaction model
-     Category.hasMany(models.Transaction, {
-      as: "transactions", // Alias for accessing transactions
+    // Association with Transaction model
+    Category.hasMany(models.Transaction, {
       foreignKey: "categoryId",
+      as: "transactions", // Alias for accessing transactions
     });
   }
 }
@@ -73,7 +71,7 @@ const initCategoryModel = (sequelizeInstance: any) => {
       sequelize: sequelizeInstance,
       modelName: "Category",
       tableName: "Categories",
-      timestamps: true,
+      timestamps: true, // Enable createdAt and updatedAt
     }
   );
 };

@@ -1,18 +1,18 @@
 "use strict";
-
-const { DataTypes } = require("sequelize");
+/** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up(queryInterface, Sequelize) {
-    await queryInterface.createTable("Accounts", {
+    await queryInterface.createTable("Tags", {
       id: {
         allowNull: false,
         primaryKey: true,
         type: Sequelize.UUID,
         defaultValue: Sequelize.UUIDV4,
       },
-      name: {
+      title: {
         type: Sequelize.STRING,
         allowNull: false,
+        unique: true, // Ensure titles are unique
       },
       createdAt: {
         allowNull: false,
@@ -28,6 +28,6 @@ module.exports = {
   },
 
   async down(queryInterface, Sequelize) {
-    await queryInterface.dropTable("Accounts");
+    await queryInterface.dropTable("Tags");
   },
 };
