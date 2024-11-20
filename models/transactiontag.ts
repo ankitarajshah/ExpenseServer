@@ -7,11 +7,16 @@ interface TransactionTagAttributes {
   id: string; // UUID for the unique identifier
   transactionId: string; // UUID for the transaction
   tagId: string; // UUID for the tag
+  createdAt?: Date; // Optional, auto-generated timestamp
+  updatedAt?: Date; // Optional, auto-generated timestamp
 }
 
 // Define the creation attributes
 interface TransactionTagCreationAttributes
-  extends Optional<TransactionTagAttributes, "id"> {}
+  extends Optional<
+    TransactionTagAttributes,
+    "id" | "createdAt" | "updatedAt"
+  > {}
 
 // Define the TransactionTag model
 class TransactionTag
@@ -21,6 +26,8 @@ class TransactionTag
   public id!: string; // UUID
   public transactionId!: string; // UUID
   public tagId!: string; // UUID
+  public readonly createdAt!: Date; // Automatically set by Sequelize
+  public readonly updatedAt!: Date; // Automatically set by Sequelize
 
   // Associate the models
   static associate(models: any) {
@@ -36,37 +43,49 @@ class TransactionTag
 }
 
 // Initialize the TransactionTag model
-TransactionTag.init(
-  {
-    id: {
-      type: DataTypes.UUID, // Use UUID type
-      allowNull: false,
-      primaryKey: true, // Set this as the primary key
-      defaultValue: DataTypes.UUIDV4, // Automatically generate UUID
-    },
-    transactionId: {
-      type: DataTypes.UUID, // Use UUID type
-      allowNull: false,
-      references: {
-        model: "Transactions", // Ensure this matches the migration/model name
-        key: "id",
+const initTransactionTagModel = (sequelizeInstance: any) => {
+  TransactionTag.init(
+    {
+      id: {
+        type: DataTypes.UUID, // Use UUID type
+        allowNull: false,
+        primaryKey: true, // Set this as the primary key
+        defaultValue: DataTypes.UUIDV4, // Automatically generate UUID
+      },
+      transactionId: {
+        type: DataTypes.UUID, // Use UUID type
+        allowNull: false,
+        references: {
+          model: "Transactions", // Ensure this matches the migration/model name
+          key: "id",
+        },
+      },
+      tagId: {
+        type: DataTypes.UUID, // Use UUID type
+        allowNull: false,
+        references: {
+          model: "Tags", // Ensure this matches the migration/model name
+          key: "id",
+        },
       },
     },
-    tagId: {
-      type: DataTypes.UUID, // Use UUID type
-      allowNull: false,
-      references: {
-        model: "Tags", // Ensure this matches the migration/model name
-        key: "id",
-      },
-    },
-  },
-  {
-    sequelize,
-    modelName: "TransactionTag",
-    tableName: "TransactionTags", // Explicitly define the table name
-    timestamps: true, // Enable timestamps to track creation and updates
-  }
-);
+    {
+      sequelize: sequelizeInstance,
+      modelName: "TransactionTag",
+      tableName: "TransactionTags", // Explicitly define the table name
+      timestamps: true, // Enable timestamps to track creation and updates
+      indexes: [
+        {
+          unique: true,
+          fields: ["transactionId", "tagId"], // Ensure a tag is unique per transaction
+        },
+      ],
+    }
+  );
+};
 
-export default TransactionTag;
+export {
+  TransactionTag,
+  TransactionTagCreationAttributes,
+  initTransactionTagModel,
+}; // Export the init function

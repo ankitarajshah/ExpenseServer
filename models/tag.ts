@@ -1,4 +1,3 @@
-// tag.ts
 import { Model, DataTypes, Optional } from "sequelize";
 import sequelize from "../config/sequelize"; // Adjust the path based on your project structure
 
@@ -59,4 +58,4 @@ export const initTagModel = (sequelizeInstance: any) => {
   );
 };
 
-export default Tag;
+export {  TagAttributes, TagCreationAttributes };

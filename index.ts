@@ -3,6 +3,12 @@ import sequelize from "./config/sequelize"; // Import the correctly configured s
 import cors from "cors"; // Import cors
 
 import { initModels } from "./models/index";
+import categoryRoutes from "./routes/categoryRoutes";
+import personRoutes from "./routes/personRoutes";
+import accountRoutes from "./routes/accountRoutes";
+import transactionRoutes from "./routes/transactionRoutes";
+import tagRoutes from "./routes/tagRoutes";
+
 const app: Express = express();
 
 
@@ -36,12 +42,17 @@ app.get("/health", async (req: Request, res: Response) => {
 // Sync the models with the database
 const syncDatabase = async () => {
   try {
-    await sequelize.sync({ alter: true }); // Caution with alter: true in production
+    await sequelize.sync(); //(alter: true) in production
     console.log("Models are in sync with the database.");
   } catch (error) {
     console.error("Error syncing models:", error);
   }
 };
+app.use("/api/tags", tagRoutes);
+app.use("/api/persons", personRoutes);
+app.use("/api/accounts", accountRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api/transactions", transactionRoutes);
 
 // Error handling middleware
 app.use((err: any, req: Request, res: Response, next: Function) => {

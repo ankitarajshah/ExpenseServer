@@ -58,4 +58,4 @@ export const initPersonModel = (sequelizeInstance: any) => {
   );
 };
 
-export default Person;
+export { PersonCreationAttributes };
