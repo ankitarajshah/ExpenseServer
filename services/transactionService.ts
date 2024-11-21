@@ -13,12 +13,12 @@ export class TransactionService {
   static async createTransaction(transactionData: {
     title: string;
     amount: number;
-    description: string;
+    status: boolean;
     date: Date | string;
     type: "credit" | "debit";
     accountId: string | string[];
   }) {
-    const { title, amount, description, date, type, accountId } =
+    const { title, amount, status, date, type, accountId } =
       transactionData;
 
     // Validate incoming data here if necessary
@@ -32,8 +32,8 @@ export class TransactionService {
     // Create a new transaction and associate it with the account
     const newTransaction = await Transaction.create({
       title,
-      amount,
-      description,
+      amount, 
+      status: false,
       date: transactionDate,
       type,
       accountId: accountIdString,

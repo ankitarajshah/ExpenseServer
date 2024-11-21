@@ -25,10 +25,8 @@ module.exports = {
         type: Sequelize.ENUM("credit", "debit"),
         allowNull: false,
       },
-      description: {
-        type: Sequelize.STRING,
-        allowNull: true,
-      },
+      
+      
       categoryId: {
         type: Sequelize.UUID, 
         allowNull: true,

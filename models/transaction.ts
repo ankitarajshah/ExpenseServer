@@ -8,7 +8,7 @@ interface TransactionAttributes {
   amount: number;
   date: Date; // Using Date type for better date handling
   type: "credit" | "debit";
-  description?: string;
+  status: boolean;
   categoryId?: string;
   accountId?: string;
   personId?: string;
@@ -30,7 +30,7 @@ class Transaction
   public amount!: number;
   public date!: Date; // Ensure this is a Date type
   public type!: "credit" | "debit";
-  public description?: string;
+  public status!: boolean;
   public categoryId?: string;
   public accountId?: string;
   public personId?: string;
@@ -85,9 +85,10 @@ const initTransactionModel = (sequelize: any) => {
         type: DataTypes.ENUM("credit", "debit"),
         allowNull: false,
       },
-      description: {
-        type: DataTypes.STRING,
-        allowNull: true,
+      status: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
       },
       categoryId: {
         type: DataTypes.UUID,

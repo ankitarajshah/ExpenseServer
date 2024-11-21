@@ -5,7 +5,7 @@ import { TransactionService } from "../services/transactionService";
 interface CreateTransactionData {
   title: string;
   amount: number;
-  description: string;
+  status: boolean;
   date: string;
   type: "credit" | "debit";
   account: string | string[];
@@ -23,7 +23,7 @@ export class TransactionController {
     const {
       title,
       amount,
-      description,
+      status,
       date,
       type,
       account,
@@ -44,7 +44,7 @@ export class TransactionController {
       const transaction = await TransactionService.createTransaction({
         title,
         amount,
-        description,
+        status,
         date: new Date(date), // Directly convert to Date
         type,
         accountId,
