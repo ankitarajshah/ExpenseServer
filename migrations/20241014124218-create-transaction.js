@@ -18,33 +18,32 @@ module.exports = {
         allowNull: false,
       },
       date: {
-        type: Sequelize.DATE, 
+        type: Sequelize.DATE,
         allowNull: false,
       },
       type: {
         type: Sequelize.ENUM("credit", "debit"),
         allowNull: false,
       },
-      
-      
+
       categoryId: {
-        type: Sequelize.UUID, 
+        type: Sequelize.UUID,
         allowNull: true,
         references: {
-          model: "Categories", 
+          model: "Categories",
           key: "id",
         },
       },
       accountId: {
-        type: Sequelize.UUID, 
-        allowNull: true,
+        type: Sequelize.UUID,
+        allowNull: false,
         references: {
-          model: "Accounts", 
+          model: "Accounts",
           key: "id",
         },
       },
       personId: {
-        type: Sequelize.UUID, 
+        type: Sequelize.UUID,
         allowNull: true,
         references: {
           model: "Person", // Ensure this matches the correct model name
@@ -54,12 +53,12 @@ module.exports = {
       createdAt: {
         allowNull: false,
         type: Sequelize.DATE,
-        defaultValue: Sequelize.NOW
+        defaultValue: Sequelize.NOW,
       },
       updatedAt: {
         allowNull: false,
         type: Sequelize.DATE,
-        defaultValue: Sequelize.NOW
+        defaultValue: Sequelize.NOW,
       },
     });
   },

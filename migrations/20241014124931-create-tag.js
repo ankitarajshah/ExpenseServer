@@ -9,10 +9,10 @@ module.exports = {
         type: Sequelize.UUID,
         defaultValue: Sequelize.UUIDV4,
       },
-      title: {
+      name: {
         type: Sequelize.STRING,
         allowNull: false,
-        unique: true, // Ensure titles are unique
+        unique: true, // Ensure names are unique
       },
       createdAt: {
         allowNull: false,

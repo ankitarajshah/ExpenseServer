@@ -1,7 +1,7 @@
 // Account.ts
-import { Model, DataTypes, Optional, Sequelize } from "sequelize";
+import { Model, DataTypes, Optional } from "sequelize";
 // import sequelize from "../config/sequelize"; // Ensure this path is correct
-import sequelize from "sequelize";
+import sequelize from "../config/sequelize";
 
 interface AccountAttributes {
   id: string; // UUID
@@ -31,7 +31,7 @@ export class Account
 }
 
 // Initialize the Account model
-export const initAccountModel = (sequelizeInstance: Sequelize) => {
+export const initAccountModel = (sequelizeInstance: any) => {
   Account.init(
     {
       id: {
@@ -54,4 +54,4 @@ export const initAccountModel = (sequelizeInstance: Sequelize) => {
   );
 };
 
-export default Account;
+export { AccountAttributes, AccountCreationAttributes };

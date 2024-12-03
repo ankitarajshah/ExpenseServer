@@ -57,6 +57,28 @@ class Transaction
       foreignKey: "transactionId",
     });
   }
+
+  // Validation logic to handle required fields for creation and editing
+  static validateCreation(values: any) {
+    if (!values.title) {
+      throw new Error("Title is required");
+    }
+    if (!values.date) {
+      throw new Error("Date is required");
+    }
+  }
+
+  static validateUpdate(values: any) {
+    if (
+      !values.title ||
+      !values.date ||
+      !values.amount ||
+      !values.type ||
+      values.status === undefined 
+    ) {
+      throw new Error("All fields are required for update");
+    }
+  }
 }
 
 // Initialize the Transaction model
@@ -100,7 +122,7 @@ const initTransactionModel = (sequelize: any) => {
       },
       accountId: {
         type: DataTypes.UUID,
-        allowNull: true,
+        allowNull: false,
         references: {
           model: "Accounts", // Ensure this matches your Account model
           key: "id",
@@ -120,6 +142,16 @@ const initTransactionModel = (sequelize: any) => {
       modelName: "Transaction",
       tableName: "Transactions",
       timestamps: true, // Automatically adds createdAt and updatedAt fields
+      hooks: {
+        beforeCreate: (transaction, options) => {
+          // Only validate title and date during creation
+          Transaction.validateCreation(transaction);
+        },
+        beforeUpdate: (transaction, options) => {
+          // Validate all fields during update
+          Transaction.validateUpdate(transaction);
+        },
+      },
     }
   );
 };

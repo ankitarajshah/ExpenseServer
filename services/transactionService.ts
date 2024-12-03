@@ -1,25 +1,38 @@
 import { Transaction } from "../models/transaction";
 import { TransactionTag } from "../models/transactiontag";
-
+import { Account } from "../models";
 // Define the UpdateTransactionData interface at the top of the file
 interface UpdateTransactionData {
   accountId?: string;
   personId?: string;
   categoryId?: string;
-  tag?: string;
+  tag?: string | string[];
+  status?: boolean;
 }
 
 export class TransactionService {
   static async createTransaction(transactionData: {
     title: string;
+    date: string;
     amount: number;
+    categoryId?: string | null; // Add categoryId
+    personId?: string;
+    type?: "credit" | "debit";
+    tag?: string;
+    accountId: string;
     status: boolean;
-    date: Date | string;
-    type: "credit" | "debit";
-    accountId: string | string[];
   }) {
-    const { title, amount, status, date, type, accountId } =
-      transactionData;
+    const {
+      title,
+      amount,
+      status,
+      date,
+      type = "credit",
+      accountId,
+      categoryId,
+      personId,
+      tag,
+    } = transactionData;
 
     // Validate incoming data here if necessary
 
@@ -32,8 +45,8 @@ export class TransactionService {
     // Create a new transaction and associate it with the account
     const newTransaction = await Transaction.create({
       title,
-      amount, 
-      status: false,
+      amount,
+      status,
       date: transactionDate,
       type,
       accountId: accountIdString,
@@ -125,6 +138,16 @@ export class TransactionService {
     updateData: UpdateTransactionData
   ): Promise<number> {
     try {
+      console.log("Account ID being passed:", updateData.accountId);
+      // const accountIdString = Array.isArray(updateData.accountId)
+      //   ? updateData.accountId[0]
+      //   : updateData.accountId;
+      const accountIdString = updateData.accountId;
+      console.log("Resolved Account ID:", accountIdString);
+      const account = await Account.findByPk(accountIdString);
+      if (!account) {
+        throw new Error("Account not found");
+      }
       const transaction = await Transaction.findByPk(transactionId);
 
       if (!transaction) {
@@ -133,17 +156,19 @@ export class TransactionService {
       }
 
       const updatedData: UpdateTransactionData = {
-        accountId: updateData.accountId
-          ? updateData.accountId[0]
-          : transaction.accountId,
+        accountId: accountIdString ?? transaction.accountId,
+        // accountId: updateData.accountId
+        //   ? updateData.accountId[0]
+        //   : transaction.accountId,
         personId: updateData.personId
           ? updateData.personId[0]
           : transaction.personId,
         categoryId: updateData.categoryId
           ? updateData.categoryId[0]
           : transaction.categoryId,
+        status: updateData.status ?? true,
       };
-
+      // console.log("updatedData", updateData, updatedData);
       const [updatedCount] = await Transaction.update(updatedData, {
         where: { id: transactionId },
       });
@@ -181,6 +206,7 @@ export class TransactionService {
         transactionId: transactionId,
         tagId: tagId,
       });
+      console.log(`Tag ${tagId} associated with transaction ${transactionId}`);
     } catch (error) {
       console.error(`Failed to update transaction tags: `, error);
       throw new Error("Failed to update transaction tags");

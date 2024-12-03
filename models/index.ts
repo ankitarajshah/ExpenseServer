@@ -23,7 +23,7 @@ const initModels = (sequelize: Sequelize) => {
   Tag.associate({ Transaction });
 
   // Set up associations for the TransactionTag model
-  TransactionTag.associate = () => {
+
     TransactionTag.belongsTo(Transaction, {
       foreignKey: "transactionId",
       as: "transaction", // Alias for accessing the Transaction
@@ -33,7 +33,7 @@ const initModels = (sequelize: Sequelize) => {
       as: "tag", // Alias for accessing the Tag
     });
   };
-};
+
 
 // Export all models and initialization function
 export {

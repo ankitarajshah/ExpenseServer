@@ -4,17 +4,21 @@ import { TransactionService } from "../services/transactionService";
 // Define interfaces for request body types
 interface CreateTransactionData {
   title: string;
-  amount: number;
-  status: boolean;
   date: string;
-  type: "credit" | "debit";
-  account: string | string[];
+  amount: number;
+  categoryId?: string | null; // Add categoryId
+  personId?: string;
+  type?: "credit" | "debit";
+  tag?: string;
+  accountId: string;
+  status: boolean;
 }
 
 interface UpdateTransactionData {
   personId?: string;
   categoryId?: string;
   tag?: string;
+  status?: boolean;
 }
 
 export class TransactionController {
@@ -23,15 +27,25 @@ export class TransactionController {
     const {
       title,
       amount,
-      status,
+      status = false,
       date,
       type,
-      account,
+      accountId,
+      categoryId,
+      personId,
+      tag,
     }: CreateTransactionData = req.body;
 
     console.log("Incoming transaction data:", req.body);
 
     try {
+      // Validate compulsory fields
+      if (!title || !date || !amount || !type) {
+        return res.status(400).json({
+          success: false,
+          message: "Title, date, amount, and type are required",
+        });
+      }
       // Validate date
       if (isNaN(new Date(date).getTime())) {
         return res
@@ -39,14 +53,27 @@ export class TransactionController {
           .json({ success: false, message: "Invalid date format" });
       }
       // Validate incoming data here if necessary
-      const accountId = account;
-      console.log(accountId, "acccccID");
+      // const accountId = account;
+      const account = accountId
+        ? Array.isArray(accountId)
+          ? accountId.filter((id) => id !== undefined)
+          : [accountId]
+        : [];
+      console.log(account, "acccccIDaaaaa");
+
+      const transactionCategoryId = categoryId || null; // Default to null if not provided
+      // const transactionPersonId = personId || null; // Default to null if not provided
+      // const transactionTag = tag || null; // Default to null if not provided
+
       const transaction = await TransactionService.createTransaction({
         title,
         amount,
-        status,
-        date: new Date(date), // Directly convert to Date
+        status: false,
+        date,
         type,
+        categoryId: transactionCategoryId,
+        personId,
+        tag,
         accountId,
       });
       return res.status(201).json({ success: true, transaction });
@@ -143,7 +170,8 @@ export class TransactionController {
   // }
   static async updateTransaction(req: Request, res: Response) {
     const transactionId = req.params.id;
-    const { personId, categoryId, tag }: UpdateTransactionData = req.body;
+    const { personId, categoryId, tag, status }: UpdateTransactionData =
+      req.body;
 
     try {
       // Find the existing transaction by ID
@@ -155,10 +183,11 @@ export class TransactionController {
           .status(404)
           .json({ success: false, message: "Transaction not found" });
       }
-
+console.log("existingTransaction",existingTransaction);
       // Prepare the updated transaction data
       const updatedTransactionData: any = {
         accountId: existingTransaction.accountId, // Retain the existing account ID
+        status: true,
       };
 
       // Update personId if provided
