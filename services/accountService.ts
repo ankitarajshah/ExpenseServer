@@ -5,7 +5,7 @@ export class AccountService {
   static async getAllAccounts() {
     try {
       const accounts = await Account.findAll();
-      console.log(accounts, "Account service");
+      // console.log(accounts, "Account service");
       return accounts;
     } catch (error) {
       throw new Error(

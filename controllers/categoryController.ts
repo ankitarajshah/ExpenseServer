@@ -1,5 +1,13 @@
 import { Request, Response } from "express";
 import { CategoryService } from "../services/categoryService";
+const validateParentCategory = async (parentId: string) => {
+  if (parentId) {
+    const parentCategory = await CategoryService.getCategoryById(parentId);
+    if (!parentCategory) {
+      throw new Error("Parent category not found.");
+    }
+  }
+};
 
 export class CategoryController {
   static async getAllCategories(req: Request, res: Response) {
@@ -35,12 +43,18 @@ export class CategoryController {
 
       // Validate required fields
       if (!name || typeof name !== "string") {
-        return res.status(400).json({ message: "Category name is required and must be a string." });
+        return res
+          .status(400)
+          .json({ message: "Category name is required and must be a string." });
       }
 
       if (parentId && typeof parentId !== "string") {
-        return res.status(400).json({ message: "Parent ID must be a valid UUID string." });
+        return res
+          .status(400)
+          .json({ message: "Parent ID must be a valid UUID string." });
       }
+      // Check if parentId exists if provided
+      await validateParentCategory(parentId);
 
       const category = await CategoryService.createCategory({ name, parentId });
       res.status(201).json(category);
@@ -62,14 +76,22 @@ export class CategoryController {
       }
 
       if (!name || typeof name !== "string") {
-        return res.status(400).json({ message: "Category name is required and must be a string." });
+        return res
+          .status(400)
+          .json({ message: "Category name is required and must be a string." });
       }
 
       if (parentId && typeof parentId !== "string") {
-        return res.status(400).json({ message: "Parent ID must be a valid UUID string." });
+        return res
+          .status(400)
+          .json({ message: "Parent ID must be a valid UUID string." });
       }
-
-      const updatedCategory = await CategoryService.updateCategory(id, { name, parentId });
+      // Check if parentId exists if provided
+      await validateParentCategory(parentId);
+      const updatedCategory = await CategoryService.updateCategory(id, {
+        name,
+        parentId,
+      });
 
       if (!updatedCategory) {
         return res.status(404).json({ message: "Category not found." });
@@ -89,6 +111,23 @@ export class CategoryController {
 
       if (!id) {
         return res.status(400).json({ message: "Category ID is required." });
+      }
+
+      // Check if category has any subcategories before deleting
+      const categoryWithSubcategories = await CategoryService.getCategoryById(
+        id,
+        true
+      );
+      if (
+        categoryWithSubcategories &&
+        categoryWithSubcategories.subcategories &&
+        categoryWithSubcategories.subcategories.length > 0
+      ) {
+        return res
+          .status(400)
+          .json({
+            message: "Category has subcategories and cannot be deleted.",
+          });
       }
 
       const result = await CategoryService.deleteCategory(id);

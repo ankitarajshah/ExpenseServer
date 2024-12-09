@@ -1,11 +1,14 @@
-import { Sequelize } from "sequelize";
+// Import Sequelize
+import { Sequelize } from "sequelize-typescript";
+
+// Import Models and their initialization functions
 import { Category, initCategoryModel } from "./category";
 import { Account, initAccountModel } from "./account";
 import { Person, initPersonModel } from "./person";
 import { Tag, initTagModel } from "./tag";
 import { Transaction, initTransactionModel } from "./transaction";
 import { TransactionTag, initTransactionTagModel } from "./transactiontag"; // Ensure you import the init function
-import sequelize from "../config/sequelize";
+import sequelize from "../config/sequelize"; // Import your Sequelize instance
 
 // Initialize models
 const initModels = (sequelize: Sequelize) => {
@@ -23,17 +26,15 @@ const initModels = (sequelize: Sequelize) => {
   Tag.associate({ Transaction });
 
   // Set up associations for the TransactionTag model
-
-    TransactionTag.belongsTo(Transaction, {
-      foreignKey: "transactionId",
-      as: "transaction", // Alias for accessing the Transaction
-    });
-    TransactionTag.belongsTo(Tag, {
-      foreignKey: "tagId",
-      as: "tag", // Alias for accessing the Tag
-    });
-  };
-
+  TransactionTag.belongsTo(Transaction, {
+    foreignKey: "transactionId",
+    as: "transaction", // Alias for accessing the Transaction
+  });
+  TransactionTag.belongsTo(Tag, {
+    foreignKey: "tagId",
+    as: "tag", // Alias for accessing the Tag
+  });
+};
 
 // Export all models and initialization function
 export {

@@ -12,7 +12,10 @@ interface TransactionTagAttributes {
 
 // Define the creation attributes
 interface TransactionTagCreationAttributes
-  extends Optional<TransactionTagAttributes, "id" | "createdAt" | "updatedAt"> {}
+  extends Optional<
+    TransactionTagAttributes,
+    "id" | "createdAt" | "updatedAt"
+  > {}
 
 // Define the TransactionTag model
 class TransactionTag
@@ -81,4 +84,8 @@ const initTransactionTagModel = (sequelizeInstance: any) => {
   );
 };
 
-export { TransactionTag, TransactionTagCreationAttributes, initTransactionTagModel };
+export {
+  TransactionTag,
+  TransactionTagCreationAttributes,
+  initTransactionTagModel,
+};

@@ -1,5 +1,10 @@
 import { Model, DataTypes, Optional } from "sequelize";
-import sequelize from "../config/sequelize";
+import sequelize from "../config/sequelize"; // Adjust the path as necessary
+import { TransactionTag } from "./transactiontag";
+import { Category } from "./category"; // Import the Category model
+import { Account } from "./account";
+import { Person } from "./person";
+import { Tag } from "./tag";
 
 // Define attributes for the Transaction model
 interface TransactionAttributes {
@@ -39,19 +44,19 @@ class Transaction
 
   // Define associations
   static associate(models: any) {
-    Transaction.belongsTo(models.Category, {
+    Transaction.belongsTo(Category, {
       foreignKey: "categoryId",
       as: "category",
     });
-    Transaction.belongsTo(models.Account, {
+    Transaction.belongsTo(Account, {
       foreignKey: "accountId",
       as: "account",
     });
-    Transaction.belongsTo(models.Person, {
+    Transaction.belongsTo(Person, {
       foreignKey: "personId",
       as: "person",
     });
-    Transaction.belongsToMany(models.Tag, {
+    Transaction.belongsToMany(Tag, {
       through: "TransactionTag",
       as: "tags",
       foreignKey: "transactionId",
@@ -74,7 +79,7 @@ class Transaction
       !values.date ||
       !values.amount ||
       !values.type ||
-      values.status === undefined 
+      values.status === undefined
     ) {
       throw new Error("All fields are required for update");
     }
@@ -82,14 +87,14 @@ class Transaction
 }
 
 // Initialize the Transaction model
-const initTransactionModel = (sequelize: any) => {
+const initTransactionModel = (sequelizeInstance: any) => {
   Transaction.init(
     {
       id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true,
+        type: DataTypes.UUID, // UUID type
         allowNull: false,
+        primaryKey: true, // Primary key
+        defaultValue: DataTypes.UUIDV4, // Automatically generate UUID
       },
       title: {
         type: DataTypes.STRING,
@@ -116,7 +121,7 @@ const initTransactionModel = (sequelize: any) => {
         type: DataTypes.UUID,
         allowNull: true,
         references: {
-          model: "Categories", // Ensure this matches your Category model
+          model: "Categories", // References the Categories table
           key: "id",
         },
       },
@@ -124,7 +129,7 @@ const initTransactionModel = (sequelize: any) => {
         type: DataTypes.UUID,
         allowNull: false,
         references: {
-          model: "Accounts", // Ensure this matches your Account model
+          model: "Accounts", // References the Accounts table
           key: "id",
         },
       },
@@ -132,23 +137,21 @@ const initTransactionModel = (sequelize: any) => {
         type: DataTypes.UUID,
         allowNull: true,
         references: {
-          model: "Person", // Ensure this matches your Person model
+          model: "Person", // References the Person table
           key: "id",
         },
       },
     },
     {
-      sequelize,
-      modelName: "Transaction",
-      tableName: "Transactions",
-      timestamps: true, // Automatically adds createdAt and updatedAt fields
+      sequelize: sequelizeInstance, // Pass the sequelize instance
+      modelName: "Transaction", // Model name
+      tableName: "Transactions", // Table name
+      timestamps: true, // Enable timestamps for createdAt/updatedAt
       hooks: {
         beforeCreate: (transaction, options) => {
-          // Only validate title and date during creation
           Transaction.validateCreation(transaction);
         },
         beforeUpdate: (transaction, options) => {
-          // Validate all fields during update
           Transaction.validateUpdate(transaction);
         },
       },

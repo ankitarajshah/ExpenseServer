@@ -1,4 +1,3 @@
-// category.ts
 import { Model, DataTypes, Optional } from "sequelize";
 import sequelize from "../config/sequelize";
 
@@ -33,33 +32,35 @@ class Category
 
   // Associations
   static associate(models: any) {
-    console.log("Associating models...");
-
-    // Check models here
-    console.log(models);
-
-    // Self-referential association for subcategories
     Category.hasMany(models.Category, {
-      foreignKey: "parentId", // Foreign key in subcategory pointing to parent
-      as: "subcategories", // Alias for accessing subcategories
+      foreignKey: "parentId",
+      as: "subcategories",
     });
 
-    // Define the belongsTo association for parent categories
     Category.belongsTo(models.Category, {
-      foreignKey: "parentId", // Same foreign key to refer to the parent
-      as: "parent", // Alias for accessing the parent category
+      foreignKey: "parentId",
+      as: "parent",
     });
 
-    // Association with Transaction model
     Category.hasMany(models.Transaction, {
-      foreignKey: "categoryId", // Foreign key in Transaction pointing to Category
-      as: "transactions", // Alias for accessing transactions
+      foreignKey: "categoryId",
+      as: "transactions",
     });
+  }
+
+  // Recursive helper to update descendants' levels
+  static async updateDescendantLevels(parentId: string, parentLevel: number) {
+    const subcategories = await Category.findAll({ where: { parentId } });
+    for (const subcategory of subcategories) {
+      subcategory.level = parentLevel + 1;
+      await subcategory.save();
+      await Category.updateDescendantLevels(subcategory.id, subcategory.level); // Recursive update
+    }
   }
 }
 
 // Initialize the Category model
-const initCategoryModel = (sequelizeInstance: any) => {
+const initCategoryModel = (sequelizeInstance: typeof sequelize) => {
   Category.init(
     {
       id: {
@@ -76,7 +77,7 @@ const initCategoryModel = (sequelizeInstance: any) => {
         type: DataTypes.UUID,
         allowNull: true,
         references: {
-          model: "Categories", // Self-reference for hierarchical structure
+          model: "Categories",
           key: "id",
         },
       },
@@ -93,6 +94,32 @@ const initCategoryModel = (sequelizeInstance: any) => {
       timestamps: true,
     }
   );
+
+  // Hook to set level and handle descendant updates
+  Category.addHook("beforeCreate", async (category: Category) => {
+    if (category.parentId) {
+      const parentCategory = await Category.findByPk(category.parentId);
+
+      if (!parentCategory) {
+        throw new Error("Parent category does not exist");
+      }
+
+      // Check if parent is the category itself (prevents circular references)
+      if (parentCategory.id === category.id) {
+        throw new Error("A category cannot be its own parent");
+      }
+
+      // Set the level based on parent category
+      category.level = parentCategory.level + 1;
+    } else {
+      category.level = 1; // Root categories
+    }
+  });
+
+  // Hook to update descendants when parent is updated
+  Category.addHook("afterUpdate", async (category: Category) => {
+    await Category.updateDescendantLevels(category.id, category.level);
+  });
 };
 
 export { Category, initCategoryModel, CategoryCreationAttributes };

@@ -61,7 +61,7 @@ class TagService {
       });
       if (updated) {
         const updatedTag = await Tag.findOne({ where: { id: tagId } });
-        console.log(`Tag updated successfully: ${tagId}`); // Log the updated tag ID
+        // console.log(`Tag updated successfully: ${tagId}`); // Log the updated tag ID
         return updatedTag;
       }
       console.warn(`Tag with ID ${tagId} not found for update.`); // Log a warning if tag not found

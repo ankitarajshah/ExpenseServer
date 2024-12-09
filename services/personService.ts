@@ -5,11 +5,27 @@ export class PersonService {
   static async getAllPersons() {
     try {
       const persons = await Person.findAll();
-      console.log(persons, "person service");
+      // console.log(persons, "person service");
       return persons;
     } catch (error) {
       throw new Error(
         "Error fetching persons: " +
+          (error instanceof Error ? error.message : "Unknown error")
+      );
+    }
+  }
+
+  // Fetch a person by ID
+  static async getPersonById(id: string) {
+    try {
+      const person = await Person.findByPk(id);
+      if (!person) {
+        throw new Error("Person not found");
+      }
+      return person;
+    } catch (error) {
+      throw new Error(
+        "Error fetching person by ID: " +
           (error instanceof Error ? error.message : "Unknown error")
       );
     }
@@ -39,7 +55,7 @@ export class PersonService {
       }
 
       const result = await Person.destroy({ where: { id } });
-      console.log(`Deleted person with ID: ${id}`);
+      // console.log(`Deleted person with ID: ${id}`);
       return result > 0; // Return true if a person was deleted
     } catch (error) {
       throw new Error(

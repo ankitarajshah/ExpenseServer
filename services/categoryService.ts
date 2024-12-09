@@ -19,7 +19,7 @@ export class CategoryService {
         limit,
         offset,
       });
-      console.log(categories, "categories service");
+      // console.log(categories, "categories service");
       return this.buildHierarchy(categories);
     } catch (error) {
       throw new Error(
@@ -30,15 +30,25 @@ export class CategoryService {
   }
 
   // Fetch a single category by ID
-  static async getCategoryById(id: string) {
+  static async getCategoryById(
+    id: string,
+    includeSubcategories: boolean = false
+  ) {
     try {
-      const category = await Category.findByPk(id, {
-        include: [{ as: "subcategories", model: Category }],
+      const category = await Category.findOne({
+        where: { id },
+        include: includeSubcategories
+          ? [
+              {
+                model: Category,
+                as: "subcategories", // The alias defined in the model
+              },
+            ]
+          : [],
       });
       if (!category) {
-        throw new Error("Category not found");
+        throw new Error(`Category with ID ${id} not found.`);
       }
-      console.log(category, "one category");
       return category;
     } catch (error) {
       throw new Error(
@@ -67,33 +77,29 @@ export class CategoryService {
 
     categories.forEach((category) => {
       if (category.parentId) {
-        map[category.parentId].subcategories.push(map[category.id]);
+        map[category.parentId]?.subcategories.push(map[category.id]);
       } else {
         roots.push(map[category.id]);
       }
     });
-    console.log(roots);
+    // console.log(roots);
     return roots;
   }
   // Helper function to compute the level of the category
   private static async computeCategoryLevel(
     parentId: string | null
   ): Promise<number> {
-    // If there is no parent, this is a top-level category
     if (!parentId) {
       return 1; // Level 1 for top-level categories
     }
 
-    // Find the maximum level of categories that share the same parent
     const maxLevelRecord = await Category.findOne({
       attributes: [[sequelize.fn("MAX", sequelize.col("level")), "maxLevel"]],
       where: { parentId }, // Check under the same parent
     });
 
-    // Calculate the new level based on the maximum level found
     const maxLevel = maxLevelRecord?.get("maxLevel") as number;
 
-    // Return maxLevel + 1 or 1 if maxLevel is null
     return (maxLevel || 0) + 1;
   }
 
@@ -133,7 +139,7 @@ export class CategoryService {
     try {
       const category = await Category.findByPk(id);
       if (!category) {
-        throw new Error("Category not found");
+        throw new Error(`Category with ID ${id} not found.`);
       }
 
       // If parentId is being updated, recalculate the level
@@ -149,7 +155,7 @@ export class CategoryService {
       }
 
       await category.update(categoryData);
-      console.log(category, "updated category");
+      // console.log(category, "updated category");
       return category;
     } catch (error) {
       throw new Error(
@@ -167,7 +173,11 @@ export class CategoryService {
         throw new Error("Category not found");
       }
 
-      // Optionally check for subcategories or handle deletion logic here
+      // Handle potential subcategories
+      const subcategories = await Category.findAll({ where: { parentId: id } });
+      if (subcategories.length > 0) {
+        throw new Error("Cannot delete category with subcategories.");
+      }
 
       const result = await Category.destroy({ where: { id } });
       return result; // Returns number of rows deleted
