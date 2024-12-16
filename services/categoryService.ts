@@ -1,9 +1,8 @@
 import { Category, CategoryCreationAttributes } from "../models/category";
 import sequelize from "../config/sequelize";
-import { Category as CategoryModel } from "../models/category";
 
 // Define a type for the structured category
-interface CategoryHierarchy {
+export interface CategoryHierarchy {
   id: string;
   name: string;
   parentId: string | null;
@@ -58,10 +57,34 @@ export class CategoryService {
     }
   }
 
+  // Method to find categories with parent-child relationships
+  static async findCategoriesWithParent() {
+    try {
+      return await Category.findAll({
+        include: [
+          {
+            model: Category,
+            as: "subcategories",
+            required: false,
+            attributes: ["id", "name", "parentId", "level"],
+            include: [{ model: Category, as: "subcategories" }],
+          },
+        ],
+        order: [
+          ["level", "ASC"],
+          ["name", "ASC"],
+        ],
+      });
+    } catch (error) {
+      throw new Error(
+        "Error fetching categories with parent relationships: " +
+          (error instanceof Error ? error.message : "Unknown error")
+      );
+    }
+  }
+
   // Helper function to build the hierarchical structure
-  private static buildHierarchy(
-    categories: CategoryModel[]
-  ): CategoryHierarchy[] {
+  private static buildHierarchy(categories: Category[]): CategoryHierarchy[] {
     const map: { [key: string]: CategoryHierarchy } = {};
     const roots: CategoryHierarchy[] = [];
 
@@ -82,9 +105,66 @@ export class CategoryService {
         roots.push(map[category.id]);
       }
     });
-    // console.log(roots);
     return roots;
   }
+
+  // Fetch all categories with subcategories
+  static async getCategoriesWithSubcategories() {
+    try {
+      const categories = await Category.findAll({
+        attributes: [
+          "id",
+          "name",
+          "parentId",
+          "level",
+          "createdAt",
+          "updatedAt",
+        ],
+        include: [
+          {
+            model: Category,
+            as: "subcategories",
+            attributes: [
+              "id",
+              "name",
+              "parentId",
+              "level",
+              "createdAt",
+              "updatedAt",
+            ],
+          },
+        ],
+      });
+      return categories;
+    } catch (error) {
+      throw new Error(
+        "Error fetching categories with subcategories: " +
+          (error instanceof Error ? error.message : "Unknown error")
+      );
+    }
+  }
+
+  // Fetch categories with parent-child relationships using raw SQL
+  static async fetchCategoriesWithSubcategoriesRaw() {
+    try {
+      const [results] = await sequelize.query(`
+        SELECT 
+            c.id, c.name, c.parentId, c.level, c.createdAt, c.updatedAt,
+            sc.id AS subcategory_id, sc.name AS subcategory_name,
+            sc.parentId AS subcategory_parentId, sc.level AS subcategory_level,
+            sc.createdAt AS subcategory_createdAt, sc.updatedAt AS subcategory_updatedAt
+        FROM Categories c
+        LEFT OUTER JOIN Categories sc ON c.id = sc.parentId;
+      `);
+      return results;
+    } catch (error) {
+      throw new Error(
+        "Error fetching categories with parent relationships: " +
+          (error instanceof Error ? error.message : "Unknown error")
+      );
+    }
+  }
+
   // Helper function to compute the level of the category
   private static async computeCategoryLevel(
     parentId: string | null
@@ -93,14 +173,30 @@ export class CategoryService {
       return 1; // Level 1 for top-level categories
     }
 
-    const maxLevelRecord = await Category.findOne({
+    const maxLevelRecord = await Category.findAll({
       attributes: [[sequelize.fn("MAX", sequelize.col("level")), "maxLevel"]],
-      where: { parentId }, // Check under the same parent
-    });
+      where: { parentId },
+    }).then((records) =>
+      records.reduce((max, record) => {
+        const level = record.get("maxLevel") as number;
+        return level > max ? level : max;
+      }, 0)
+    );
 
-    const maxLevel = maxLevelRecord?.get("maxLevel") as number;
+    return (maxLevelRecord || 0) + 1;
+  }
 
-    return (maxLevel || 0) + 1;
+  // Fetch all categories in hierarchical structure
+  static async getCategoryHierarchy() {
+    try {
+      const categories = await Category.findAll({ raw: true });
+      return this.buildHierarchy(categories);
+    } catch (error) {
+      throw new Error(
+        "Error fetching category hierarchy: " +
+          (error instanceof Error ? error.message : "Unknown error")
+      );
+    }
   }
 
   // Create a new category with dynamic level assignment
@@ -112,20 +208,58 @@ export class CategoryService {
     }
 
     try {
-      const level = await this.computeCategoryLevel(
-        categoryData.parentId || null
-      );
+      const parentCategory = categoryData.parentId
+        ? await Category.findByPk(categoryData.parentId)
+        : null;
+
+      const level = parentCategory
+        ? await this.computeCategoryLevel(parentCategory.id)
+        : 1;
 
       const category = await Category.create({
         ...categoryData,
         level, // Assign the dynamically calculated level here
       } as CategoryCreationAttributes);
 
-      // console.log(category, "created category");
       return category;
     } catch (error) {
       throw new Error(
         "Error creating category: " +
+          (error instanceof Error ? error.message : "Unknown error")
+      );
+    }
+  }
+
+  // Create a new sub-subcategory with dynamic level assignment
+  static async createSubSubCategory(
+    subSubCategoryData: Partial<CategoryCreationAttributes>
+  ) {
+    if (!subSubCategoryData.name) {
+      throw new Error("Name is required to create a sub-subcategory.");
+    }
+
+    try {
+      const parentSubCategory = subSubCategoryData.parentId
+        ? await Category.findByPk(subSubCategoryData.parentId)
+        : null;
+
+      if (!parentSubCategory) {
+        throw new Error(
+          "Parent sub-category not found. Please provide a valid parent category ID."
+        );
+      }
+
+      const level = await this.computeCategoryLevel(parentSubCategory.id);
+
+      const subSubCategory = await Category.create({
+        ...subSubCategoryData,
+        level,
+      } as CategoryCreationAttributes);
+
+      return subSubCategory;
+    } catch (error) {
+      throw new Error(
+        "Error creating sub-subcategory: " +
           (error instanceof Error ? error.message : "Unknown error")
       );
     }
@@ -138,24 +272,28 @@ export class CategoryService {
   ) {
     try {
       const category = await Category.findByPk(id);
+
       if (!category) {
         throw new Error(`Category with ID ${id} not found.`);
       }
 
-      // If parentId is being updated, recalculate the level
       if (
-        categoryData.parentId &&
-        categoryData.parentId !== category.parentId
+        categoryData.parentId !== undefined &&
+        category.parentId !== categoryData.parentId
       ) {
+        const parentCategory = await Category.findByPk(categoryData.parentId);
+
+        if (!parentCategory) {
+          throw new Error(
+            "Invalid parent category. Please provide a valid parent category ID."
+          );
+        }
+
         const newLevel = await this.computeCategoryLevel(categoryData.parentId);
-        categoryData.level = newLevel; // Update the level based on the new parent
-      } else {
-        // If no parent change, retain the existing level
-        categoryData.level = category.level;
+        categoryData.level = newLevel;
       }
 
       await category.update(categoryData);
-      // console.log(category, "updated category");
       return category;
     } catch (error) {
       throw new Error(
@@ -165,22 +303,18 @@ export class CategoryService {
     }
   }
 
-  // Delete a category by ID
+  // Delete a category by ID, including all its subcategories
   static async deleteCategory(id: string) {
     try {
-      const category = await Category.findByPk(id);
+      const category = await Category.findByPk(id, {
+        include: [{ model: Category, as: "subcategories" }],
+      });
+
       if (!category) {
-        throw new Error("Category not found");
+        throw new Error(`Category with ID ${id} not found.`);
       }
 
-      // Handle potential subcategories
-      const subcategories = await Category.findAll({ where: { parentId: id } });
-      if (subcategories.length > 0) {
-        throw new Error("Cannot delete category with subcategories.");
-      }
-
-      const result = await Category.destroy({ where: { id } });
-      return result; // Returns number of rows deleted
+      await category.destroy();
     } catch (error) {
       throw new Error(
         "Error deleting category: " +

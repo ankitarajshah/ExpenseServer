@@ -46,15 +46,19 @@ class Category
       foreignKey: "categoryId",
       as: "transactions",
     });
+    Category.hasMany(Category, { as: "children", foreignKey: "parentId" });
   }
 
   // Recursive helper to update descendants' levels
   static async updateDescendantLevels(parentId: string, parentLevel: number) {
     const subcategories = await Category.findAll({ where: { parentId } });
     for (const subcategory of subcategories) {
-      subcategory.level = parentLevel + 1;
-      await subcategory.save();
-      await Category.updateDescendantLevels(subcategory.id, subcategory.level); // Recursive update
+      (subcategory as Category).level = parentLevel + 1;
+      await (subcategory as Category).save();
+      await Category.updateDescendantLevels(
+        (subcategory as Category).id,
+        (subcategory as Category).level
+      );
     }
   }
 }
@@ -109,16 +113,23 @@ const initCategoryModel = (sequelizeInstance: typeof sequelize) => {
         throw new Error("A category cannot be its own parent");
       }
 
-      // Set the level based on parent category
-      category.level = parentCategory.level + 1;
+      (category as Category).level = parentCategory.level + 1;
     } else {
-      category.level = 1; // Root categories
+      (category as Category).level = 1;
     }
   });
 
-  // Hook to update descendants when parent is updated
+  // Hook to update descendant levels after category is updated
   Category.addHook("afterUpdate", async (category: Category) => {
     await Category.updateDescendantLevels(category.id, category.level);
+  });
+
+  // Hook to prevent deep hierarchy exceeding a certain level
+  const MAX_LEVEL = 10;
+  Category.addHook("beforeCreate", (category) => {
+    if ((category as Category).level > MAX_LEVEL) {
+      throw new Error(`Hierarchy depth cannot exceed ${MAX_LEVEL}`);
+    }
   });
 };
 

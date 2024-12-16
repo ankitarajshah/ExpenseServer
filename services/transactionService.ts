@@ -3,12 +3,18 @@ import { Category } from "../models";
 import { TransactionTag } from "../models/transactiontag";
 import { Account } from "../models";
 import { Tag } from "../models";
+import { Person } from "../models";
+
 // Define the UpdateTransactionData interface at the top of the file
 interface UpdateTransactionData {
-  accountId?: string;
+  title: string;
+  date: string;
+  amount: number;
+  categoryId?: string | null;
   personId?: string;
-  categoryId?: string;
+  type?: "credit" | "debit";
   tag?: string[];
+  accountId: string;
   status?: boolean;
 }
 
@@ -35,8 +41,6 @@ export class TransactionService {
       personId,
       tag,
     } = transactionData;
-
-    // Validate incoming data here if necessary
 
     // Convert date to a Date object if it's a string
     const transactionDate = typeof date === "string" ? new Date(date) : date;
@@ -172,11 +176,7 @@ export class TransactionService {
       console.log("Transaction retrieved:", transaction);
       // Ensure categoryId is a valid UUID and exists
       if (updateData.categoryId) {
-        const categoryId =
-          Array.isArray(updateData.categoryId) &&
-          updateData.categoryId.length > 0
-            ? updateData.categoryId[0]
-            : updateData.categoryId;
+        const categoryId = updateData.categoryId;
 
         const category = await Category.findByPk(categoryId);
         if (!category) {
@@ -193,11 +193,14 @@ export class TransactionService {
           : updateData.personId;
 
       // Prepare updated data
-      const updatedData: UpdateTransactionData = {
-        accountId: updateData.accountId ?? transaction.accountId,
-        personId: personId ?? transaction.personId,
+      const updatedData: any = {
+        title: updateData.title ?? transaction.title,
+        amount: updateData.amount ?? transaction.amount,
         categoryId: updateData.categoryId ?? transaction.categoryId,
+        type: updateData.type ?? transaction.type,
         status: updateData.status ?? transaction.status,
+        accountId: updateData.accountId ?? transaction.accountId,
+        personId: personId ?? transaction.personId, // Ensure personId is correctly assigned
       };
 
       console.log("Final updated data:", updatedData);

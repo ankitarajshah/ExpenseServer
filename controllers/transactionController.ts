@@ -228,6 +228,7 @@ export class TransactionController {
       tags,
       accountId,
       personId,
+      status,
     }: UpdateTransactionData = req.body;
 
     try {
@@ -269,22 +270,18 @@ export class TransactionController {
 
       // Validate and update categoryId if provided
       if (categoryId) {
-        console.log(`Validating category IDs: ${categoryId}`);
-        const categoryIds = Array.isArray(categoryId)
-          ? categoryId
-          : categoryId.split("-"); // Split the serialized categoryId string into an array
-        const categoriesExist = await Promise.all(
-          categoryIds.map((id) => CategoryService.getCategoryById(id))
+        console.log(`Validating category ID: ${categoryId}`);
+        const categoryExists = await CategoryService.getCategoryById(
+          categoryId
         );
-
-        // if (categoriesExist.includes(null)) {
-        //   console.log(`Some category IDs do not exist: ${categoryIds}`);
-        //   return res.status(400).json({ success: false, message: "Some category IDs do not exist" });
-        // }
-
-        updatedTransactionData.categoryId = categoryIds;
+        if (!categoryExists) {
+          console.log(`Category with ID ${categoryId} not found`);
+          return res
+            .status(400)
+            .json({ success: false, message: "Category not found" });
+        }
+        updatedTransactionData.categoryId = categoryId;
       }
-
       // Update the transaction with the new data
       console.log("Updating transaction with data:", updatedTransactionData);
       const updateResult = await TransactionService.updateTransaction(

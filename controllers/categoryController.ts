@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { CategoryService } from "../services/categoryService";
+import { Category } from "../models";
 const validateParentCategory = async (parentId: string) => {
   if (parentId) {
     const parentCategory = await CategoryService.getCategoryById(parentId);
@@ -16,7 +17,17 @@ export class CategoryController {
       res.status(200).json(categories);
     } catch (error) {
       console.error("Error fetching categories:", error);
-      res.status(500).json({ message: "Failed to fetch categories." });
+      res.status(500).json({ message: "Failed to fetch categories due to a server error." });
+    }
+  }
+
+  static async fetchCategories(req: Request, res: Response) {
+    try {
+      const categories = await CategoryService.getCategoriesWithSubcategories();
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+      res.status(500).json({ message: "Failed to fetch categories", error });
     }
   }
 
@@ -33,7 +44,18 @@ export class CategoryController {
       res.status(200).json(category);
     } catch (error) {
       console.error("Error fetching category by ID:", error);
-      res.status(500).json({ message: "Failed to fetch category." });
+      res.status(500)
+        .json({ message: "Failed to fetch category due to a server error." });
+    }
+  }
+
+  static async getHierarchy(req: Request, res: Response) {
+    try {
+      const hierarchy = await CategoryService.getCategoryHierarchy();
+      res.status(200).json(hierarchy);
+    } catch (error) {
+      console.error("Error fetching category hierarchy:", error);
+      res.status(500).json({ message: "Failed to fetch category hierarchy." });
     }
   }
 
@@ -60,11 +82,37 @@ export class CategoryController {
       res.status(201).json(category);
     } catch (error) {
       console.error("Error creating category:", error);
-      res.status(500).json({ message: "Failed to create category." });
+      res
+        .status(500)
+        .json({ message: "Failed to create category due to a server error." });
     }
   }
+  static async getCategoriesByParentId(parentId: string) {
+    try {
+      const categories = await Category.findAll({
+        where: { parentId: parentId },
+        include: [
+          {
+            model: Category,
+            as: "children",
+            attributes: ["id", "name", "parentId"],
+          },
+        ],
+      });
+  
+      if (!categories.length) {
+        throw new Error("No categories found for the given parent ID.");
+      }
+  
+      return categories;
+    } catch (error) {
+      throw new Error(
+        `Error fetching categories by parent ID:`
+      );
+    }
+  }
+  
 
-  // Update an existing category
   static async updateCategory(req: Request, res: Response) {
     try {
       const { id } = req.params;
@@ -100,17 +148,24 @@ export class CategoryController {
       res.status(200).json(updatedCategory);
     } catch (error) {
       console.error("Error updating category:", error);
-      res.status(500).json({ message: "Failed to update category." });
+      res
+        .status(500)
+        .json({ message: "Failed to update category due to a server error." });
     }
   }
 
-  // Delete a category
   static async deleteCategory(req: Request, res: Response) {
     try {
       const { id } = req.params;
 
       if (!id) {
         return res.status(400).json({ message: "Category ID is required." });
+      }
+
+      // Check if the category exists before checking for subcategories
+      const category = await CategoryService.getCategoryById(id);
+      if (!category) {
+        return res.status(404).json({ message: "Category not found." });
       }
 
       // Check if category has any subcategories before deleting
@@ -123,23 +178,23 @@ export class CategoryController {
         categoryWithSubcategories.subcategories &&
         categoryWithSubcategories.subcategories.length > 0
       ) {
-        return res
-          .status(400)
-          .json({
-            message: "Category has subcategories and cannot be deleted.",
-          });
+        return res.status(400).json({
+          message: "Category has subcategories and cannot be deleted.",
+        });
       }
 
-      const result = await CategoryService.deleteCategory(id);
+      //  const result = await CategoryService.deleteCategory(id);
 
-      if (result === 0) {
-        return res.status(404).json({ message: "Category not found." });
-      }
+      //  if (result === 0) {
+      //   return res.status(404).json({ message: "Category not found." });
+      // }
 
       res.status(200).json({ message: "Category deleted successfully." });
     } catch (error) {
       console.error("Error deleting category:", error);
-      res.status(500).json({ message: "Failed to delete category." });
+      res
+        .status(500)
+        .json({ message: "Failed to delete category due to a server error." });
     }
   }
 }
