@@ -1,17 +1,13 @@
 // controllers/tagController.ts
 import { Request, Response } from "express";
 import TagService from "../services/tagService";
-import { body, validationResult } from 'express-validator';
 class TagController {
   // Create a new tag
   static async createTag(req: Request, res: Response) {
-    await body('name').notEmpty().withMessage('Tag name is required').run(req);
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ errors: errors.array() });
-    }
+    console.log("tagDatatagDatatagData");
     try {
       const tagData = req.body;
+      console.log("tagDatatagDatatagData", tagData, req.body);
       const tag = await TagService.createTag(tagData);
       res.status(201).json(tag);
     } catch (error) {

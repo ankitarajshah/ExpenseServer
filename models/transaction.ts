@@ -11,8 +11,8 @@ interface TransactionAttributes {
   id: string;
   title: string;
   amount: number;
-  date: Date; // Using Date type for better date handling
-  type: "credit" | "debit";
+  date: Date;
+  transactionType: string | null;
   status: boolean;
   categoryId?: string;
   accountId?: string;
@@ -23,7 +23,12 @@ interface TransactionAttributes {
 
 // Define the creation attributes
 interface TransactionCreationAttributes
-  extends Optional<TransactionAttributes, "id" | "createdAt" | "updatedAt"> {}
+  extends Optional<TransactionAttributes, "id" | "createdAt" | "updatedAt"> {
+  title: string;
+  date: Date;
+  amount: number;
+  tags?: string[];
+}
 
 // Define the Transaction model
 class Transaction
@@ -33,8 +38,8 @@ class Transaction
   public id!: string;
   public title!: string;
   public amount!: number;
-  public date!: Date; // Ensure this is a Date type
-  public type!: "credit" | "debit";
+  public date!: Date;
+  public transactionType!: string | null;
   public status!: boolean;
   public categoryId?: string;
   public accountId?: string;
@@ -71,6 +76,9 @@ class Transaction
     if (!values.date) {
       throw new Error("Date is required");
     }
+    if (!values.amount) {
+      throw new Error("Amount is required");
+    }
   }
 
   static validateUpdate(values: any) {
@@ -78,7 +86,7 @@ class Transaction
       !values.title ||
       !values.date ||
       !values.amount ||
-      !values.type ||
+      !values.transactionType ||
       values.status === undefined
     ) {
       throw new Error("All fields are required for update");
@@ -108,13 +116,13 @@ const initTransactionModel = (sequelizeInstance: any) => {
         type: DataTypes.DATE, // Correctly set to DATE
         allowNull: false,
       },
-      type: {
-        type: DataTypes.ENUM("credit", "debit"),
-        allowNull: false,
+      transactionType: {
+        type: DataTypes.STRING,
+        allowNull: true,
       },
       status: {
         type: DataTypes.BOOLEAN,
-        allowNull: false,
+        allowNull: true, 
         defaultValue: false,
       },
       categoryId: {
@@ -127,7 +135,7 @@ const initTransactionModel = (sequelizeInstance: any) => {
       },
       accountId: {
         type: DataTypes.UUID,
-        allowNull: false,
+        allowNull: true,
         references: {
           model: "Accounts", // References the Accounts table
           key: "id",

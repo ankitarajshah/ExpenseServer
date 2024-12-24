@@ -4,7 +4,7 @@ const { v4: uuidv4 } = require('uuid');
 module.exports = {
   up: async (queryInterface, Sequelize) => {
     try {
-      console.log('Inserting Level 1 categories...');
+   //   console.log('Inserting Level 1 categories...');
       
       // Generate IDs for Level 1 categories
       const nexusId = uuidv4();
@@ -18,7 +18,7 @@ module.exports = {
         { id: sideBusinessId, name: 'Side Business', parentId: null, level: 1, createdAt: new Date(), updatedAt: new Date() },
       ]);
 
-      console.log('Inserted Level 1 categories.');
+     // console.log('Inserted Level 1 categories.');
 
       // Insert Level 2 categories under 'Nexus'
       await queryInterface.bulkInsert('Categories', [
@@ -38,7 +38,7 @@ module.exports = {
         { id: uuidv4(), name: 'E-commerce', parentId: sideBusinessId, level: 2, createdAt: new Date(), updatedAt: new Date() },
       ]);
 
-      console.log('Inserted Level 2 categories.');
+    //  console.log('Inserted Level 2 categories.');
 
       // Insert Level 3 categories under 'Events'
       const eventsId = (await queryInterface.sequelize.query(
@@ -53,7 +53,7 @@ module.exports = {
         { id: uuidv4(), name: 'Festival', parentId: eventsId, level: 3, createdAt: new Date(), updatedAt: new Date() },
       ]);
 
-      console.log('Inserted Level 3 categories.');
+      //console.log('Inserted Level 3 categories.');
 
     } catch (error) {
       console.error('Error inserting categories:', error);

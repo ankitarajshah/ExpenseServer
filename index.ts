@@ -11,11 +11,9 @@ import tagRoutes from "./routes/tagRoutes";
 
 const app: Express = express();
 
-
 initModels(sequelize);
 app.use(cors());
 app.use(express.json());
-
 
 // Health check route
 app.get("/health", async (req: Request, res: Response) => {

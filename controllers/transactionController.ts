@@ -2,17 +2,16 @@ import { Request, Response } from "express";
 import { TransactionService } from "../services/transactionService";
 import { CategoryService } from "../services/categoryService";
 import { PersonService } from "../services/personService";
-
-// Define interfaces for request body types
+import { Transaction } from "../models";
 interface CreateTransactionData {
   title: string;
   date: string;
   amount: number;
-  categoryId?: string | null; // Add categoryId
-  personId?: string;
-  type?: "credit" | "debit";
+  categoryId?: string | null;
+  personId?: string | null;
+  transactionType?: string | null;
   tags?: string[];
-  accountId: string;
+  accountId?: string;
   status: boolean;
 }
 
@@ -20,10 +19,10 @@ interface UpdateTransactionData {
   title: string;
   date: string;
   amount: number;
-  categoryId?: string | null; // Add categoryId
-  personId?: string;
-  type?: "credit" | "debit";
-  tags?: string[];
+  categoryId: string | null;
+  personId: string | null;
+  transactionType: string | null;
+  tags: any;
   accountId: string;
   status: boolean;
 }
@@ -36,7 +35,7 @@ export class TransactionController {
       amount,
       status = false,
       date,
-      type,
+      transactionType,
       accountId,
       categoryId,
       personId,
@@ -46,14 +45,12 @@ export class TransactionController {
     console.log("Incoming transaction data:", req.body);
 
     try {
-      // Validate compulsory fields
-      if (!title || !date || !amount || !type) {
+      if (!title || !date || !amount) {
         return res.status(400).json({
           success: false,
-          message: "Title, date, amount, and type are required",
+          message: "Title, date, amount are required",
         });
       }
-      // Validate date
       if (isNaN(new Date(date).getTime())) {
         return res
           .status(400)
@@ -79,13 +76,13 @@ export class TransactionController {
         amount,
         status: false,
         date,
-        type,
+        transactionType,
         categoryId:
           transactionCategoryId.length > 0
             ? transactionCategoryId[0]
             : undefined, // Ensure categoryId is either string or undefined
         personId,
-        tag: tagsArray,
+        tags: tagsArray,
         accountId,
       });
       return res.status(201).json({ success: true, transaction });
@@ -97,11 +94,36 @@ export class TransactionController {
     }
   }
 
-  // Get all transactions
   static async getTransactions(req: Request, res: Response) {
     try {
-      const transactions = await TransactionService.getTransactions();
-      return res.status(200).json({ success: true, transactions });
+      const order = (req.query.order as [string, "ASC" | "DESC"]) || [
+        "date",
+        "DESC",
+      ];
+
+      const pageAsNumber = Number.parseInt(req.query.page as string);
+      const sizeAsNumber = Number.parseInt(req.query.size as string);
+      let page = 1;
+      if (!Number.isNaN(pageAsNumber) && pageAsNumber > 0) {
+        page = pageAsNumber;
+      }
+      let size = 10;
+      if (!Number.isNaN(sizeAsNumber) && sizeAsNumber > 0) {
+        size = sizeAsNumber;
+      }
+      const transcount = await Transaction.findAndCountAll({
+        limit: size,
+        offset: (page - 1) * size,
+        order: [order],
+      });
+
+      return res.status(200).json({
+        success: true,
+        transactions: transcount.rows,
+        totalItems: transcount.count,
+        totalPages: Math.ceil(transcount.count / size),
+        currentPage: page,
+      });
     } catch (error) {
       console.error("Error retrieving transactions:", error);
       return res
@@ -110,10 +132,9 @@ export class TransactionController {
     }
   }
 
-  // Get a transaction by ID
   static async getTransactionById(req: Request, res: Response) {
     const transactionId = req.params.id;
-    console.log(`Fetching transaction with ID: ${transactionId}`);
+    //  console.log(`Fetching transaction with ID: ${transactionId}`);
     try {
       const transaction = await TransactionService.getTransactionById(
         transactionId
@@ -131,92 +152,7 @@ export class TransactionController {
         .json({ success: false, message: "Error retrieving transaction" });
     }
   }
-  // static async updateTransaction(req: Request, res: Response) {
-  //   const transactionId = req.params.id;
-  //   const { personId, categoryId, tag, status }: UpdateTransactionData =
-  //     req.body;
 
-  //   try {
-  //     // Find the existing transaction by ID
-  //     const existingTransaction = await TransactionService.getTransactionById(
-  //       transactionId
-  //     );
-  //     if (!existingTransaction) {
-  //       return res
-  //         .status(404)
-  //         .json({ success: false, message: "Transaction not found" });
-  //     }
-  //     console.log("existingTransaction", existingTransaction);
-
-  //     // Prepare the updated transaction data
-  //     const updatedTransactionData: any = {
-  //       accountId: existingTransaction.accountId, // Retain the existing account ID
-  //       status: status ?? existingTransaction.status, // Update status if provided, otherwise keep existing
-  //     };
-
-  //     // Validate and update personId if provided
-  //     if (personId) {
-  //       const personExists = await PersonService.getPersonById(personId); // Ensure the person exists
-  //       if (!personExists) {
-  //         return res
-  //           .status(400)
-  //           .json({ success: false, message: "Invalid person ID" });
-  //       }
-  //       updatedTransactionData.personId = personId;
-  //     }
-
-  //     // Validate and update categoryId if provided
-  //     if (categoryId) {
-  //       // Check if all category IDs exist
-  //       const categoryIds = Array.isArray(categoryId)
-  //         ? categoryId
-  //         : categoryId.split("-"); // Split the serialized categoryId string into an array
-  //       const categoriesExist = await Promise.all(
-  //         categoryIds.map((id) => CategoryService.getCategoryById(id))
-  //       );
-
-  //       // if (categoriesExist.includes(null)) {
-  //       //   return res
-  //       //     .status(400)
-  //       //     .json({ success: false, message: "Some category IDs do not exist" });
-  //       // }
-
-  //       updatedTransactionData.categoryId = categoryIds;
-  //     }
-
-  //     // Update the transaction with the new data
-  //     const updateResult = await TransactionService.updateTransaction(
-  //       transactionId,
-  //       updatedTransactionData
-  //     );
-  //     if (updateResult === 0) {
-  //       return res
-  //         .status(400)
-  //         .json({ success: false, message: "Failed to update transaction" });
-  //     }
-
-  //     // Handle the tag update (upsert)
-  //     if (tag) {
-  //       const tagsArray = Array.isArray(tag) ? tag : [tag]; // Ensure tag is an array
-  //       await TransactionService.upsertTransactionTag(transactionId, tagsArray);
-  //     }
-
-  //     // Fetch the updated transaction
-  //     const updatedTransaction = await TransactionService.getTransactionById(
-  //       transactionId
-  //     );
-
-  //     // Return the updated transaction in the response
-  //     return res
-  //       .status(200)
-  //       .json({ success: true, transaction: updatedTransaction });
-  //   } catch (error) {
-  //     console.error("Error updating transaction:", error);
-  //     return res
-  //       .status(500)
-  //       .json({ success: false, message: "Internal server error" });
-  //   }
-  // }
   static async updateTransaction(req: Request, res: Response) {
     const transactionId = req.params.id;
     const {
@@ -224,7 +160,7 @@ export class TransactionController {
       amount,
       categoryId,
       date,
-      type,
+      transactionType,
       tags,
       accountId,
       personId,
@@ -232,32 +168,31 @@ export class TransactionController {
     }: UpdateTransactionData = req.body;
 
     try {
-      console.log(`Searching for transaction ID: ${transactionId}`);
-      // Fetch the existing transaction
+      //  console.log(`Searching for transaction ID: ${transactionId}`);
       const existingTransaction = await TransactionService.getTransactionById(
         transactionId
       );
       if (!existingTransaction) {
-        console.log(`Transaction with ID ${transactionId} not found`);
+        // console.log(`Transaction with ID ${transactionId} not found`);
         return res
           .status(404)
           .json({ success: false, message: "Transaction not found" });
       }
-      console.log("Existing transaction:", existingTransaction);
+      // console.log("Existing transaction:", existingTransaction);
 
       // Prepare the updated transaction data
       const updatedTransactionData: any = {
-        title: title ?? existingTransaction.title, // Update title if provided
-        amount: amount, // Ensure amount is a number
-        date: new Date(date), // Convert date to JavaScript Date object
-        type: type ?? existingTransaction.type, // Update type if provided
-        status: existingTransaction.status, // Retain the existing status
-        accountId: accountId ?? existingTransaction.accountId, // Retain the existing account ID
+        title: title ?? existingTransaction.title,
+        amount: amount ?? existingTransaction.amount,
+        date: new Date(date) ?? existingTransaction.date,
+        transactionType: transactionType ?? existingTransaction.transactionType,
+        status: true,
+        accountId: accountId ?? existingTransaction.accountId,
+        tags,
       };
 
-      // Validate and update personId if provided
       if (personId) {
-        console.log(`Validating person ID: ${personId}`);
+        // console.log(`Validating person ID: ${personId}`);
         const personExists = await PersonService.getPersonById(personId);
         if (!personExists) {
           console.log(`Invalid person ID: ${personId}`);
@@ -268,9 +203,8 @@ export class TransactionController {
         updatedTransactionData.personId = personId;
       }
 
-      // Validate and update categoryId if provided
       if (categoryId) {
-        console.log(`Validating category ID: ${categoryId}`);
+        // console.log(`Validating category ID: ${categoryId}`);
         const categoryExists = await CategoryService.getCategoryById(
           categoryId
         );
@@ -282,7 +216,7 @@ export class TransactionController {
         }
         updatedTransactionData.categoryId = categoryId;
       }
-      // Update the transaction with the new data
+
       console.log("Updating transaction with data:", updatedTransactionData);
       const updateResult = await TransactionService.updateTransaction(
         transactionId,
@@ -294,26 +228,34 @@ export class TransactionController {
           .status(400)
           .json({ success: false, message: "Failed to update transaction" });
       }
-
-      console.log(
-        `${updateResult} rows updated for transaction ID ${transactionId}`
-      );
-
-      // Handle the tag update (upsert)
-      if (tags) {
-        console.log(`Upserting tags for transaction ID ${transactionId}`);
-        const tagData = tags.map((item) => {
-          if (item.includes("-")) {
-            // This is a UUID (existing tag ID)
-            return { id: item };
+      function processTags(
+        tags: { label: string; value: string; id?: string }[]
+      ) {
+        return tags.map((tag) => {
+          console.log(tags, "tagstags");
+          if (tag.value) {
+            // This tag already exists (existing tag ID)
+            return { id: tag.value };
           } else {
-            // This is a new tag name
-            return { name: item };
+            // This is a new tag (new tag name)
+            return { title: tag.label };
           }
         });
+      }
 
-        await TransactionService.upsertTransactionTag(transactionId, tagData);
-        console.log("Tags upserted successfully");
+      if (tags) {
+        console.log(`Upserting tags for transaction ID ${transactionId}`);
+        const tagData = processTags(tags);
+        console.log(tagData, "tagDAtatagDAta");
+        try {
+          await TransactionService.upsertTransactionTag(transactionId, tagData);
+          console.log("Tags upserted successfully");
+        } catch (error) {
+          console.error("Error updating transaction:", error);
+          return res
+            .status(500)
+            .json({ success: false, message: "Failed to update tags" });
+        }
       }
 
       // Fetch the updated transaction

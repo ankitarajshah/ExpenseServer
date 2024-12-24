@@ -10,12 +10,12 @@ interface UpdateTransactionData {
   title: string;
   date: string;
   amount: number;
-  categoryId?: string | null;
-  personId?: string;
-  type?: "credit" | "debit";
-  tag?: string[];
+  categoryId: string | null;
+  personId: string;
+  transactionType: string | null;
+  tags: string[];
   accountId: string;
-  status?: boolean;
+  status: boolean;
 }
 
 export class TransactionService {
@@ -23,11 +23,11 @@ export class TransactionService {
     title: string;
     date: string;
     amount: number;
-    categoryId?: string; // Add categoryId
-    personId?: string;
-    type?: "credit" | "debit";
-    tag?: string[];
-    accountId: string;
+    categoryId?: string;
+    personId?: string | null;
+    transactionType?: string | null;
+    tags?: string[];
+    accountId?: string;
     status: boolean;
   }) {
     const {
@@ -35,11 +35,11 @@ export class TransactionService {
       amount,
       status,
       date,
-      type = "credit",
+      transactionType,
       accountId,
       categoryId,
       personId,
-      tag,
+      tags,
     } = transactionData;
 
     // Convert date to a Date object if it's a string
@@ -54,16 +54,21 @@ export class TransactionService {
       amount,
       status,
       date: transactionDate,
-      type,
+      transactionType,
       accountId: accountIdString,
+      categoryId,
+      personId: personId ?? undefined,
+      tags,
     });
 
     return newTransaction;
   }
 
-  static async getTransactions() {
+  static async getTransactions(query?: { order: [string, "ASC" | "DESC"] }) {
     try {
-      return await Transaction.findAll();
+      return await Transaction.findAll({
+        order: query ? [query.order] : [["date", "DESC"]],
+      });
     } catch (error) {
       console.error("Failed to fetch transactions:", error);
       throw new Error("Failed to fetch transactions");
@@ -72,7 +77,20 @@ export class TransactionService {
 
   static async getTransactionById(transactionId: string) {
     try {
-      const transaction = await Transaction.findByPk(transactionId);
+      // Fetch the transaction by ID with its associated data
+      const transaction = await Transaction.findByPk(transactionId, {
+        include: [
+          { model: Category, as: "category" }, // Include associated category with alias
+          { model: Person, as: "person" }, // Include associated person with alias
+          { model: Account, as: "account" }, // Include associated account with alias
+          {
+            model: Tag,
+            as: "tags",
+            through: { attributes: [] },
+          },
+        ],
+      });
+
       if (!transaction) {
         console.error(`Transaction with ID ${transactionId} not found`);
         throw new Error(`Transaction with ID ${transactionId} not found`);
@@ -86,98 +104,18 @@ export class TransactionService {
       throw new Error("Failed to fetch transaction");
     }
   }
-  // static async updateTransaction(
-  //   transactionId: string,
-  //   updateData: UpdateTransactionData
-  // ): Promise<number> {
-  //   try {
-  //     console.log("Account ID being passed:", updateData.accountId);
-  //     const accountIdString = updateData.accountId;
-  //     console.log("Resolved Account ID:", accountIdString);
-  //     const account = await Account.findByPk(accountIdString);
-  //     if (!account) {
-  //       throw new Error("Account not found");
-  //     }
-  //     const transaction = await Transaction.findByPk(transactionId);
 
-  //     if (!transaction) {
-  //       console.error(`Transaction with ID ${transactionId} not found`);
-  //       throw new Error(`Transaction with ID ${transactionId} not found`);
-  //     }
-
-  //     const updatedData: UpdateTransactionData = {
-  //       accountId: accountIdString ?? transaction.accountId,
-  //       personId: Array.isArray(updateData.personId)
-  //         ? updateData.personId[0]
-  //         : updateData.personId,
-  //       categoryId: Array.isArray(updateData.categoryId)
-  //         ? updateData.categoryId[0]
-  //         : updateData.categoryId ?? transaction.categoryId,
-  //       status: updateData.status ?? true,
-  //     };
-
-  //     const [updatedCount] = await Transaction.update(
-  //       updatedData,
-  //       {
-  //         where: { id: transactionId },
-  //       }
-  //     );
-  //     console.log(
-  //       `${updatedCount} rows updated for transaction ID ${transactionId}`
-  //     );
-
-  //     // Handle tag update (upsert tags)
-  //     if (updateData.tag) {
-  //       const tagsArray = Array.isArray(updateData.tag)
-  //         ? updateData.tag
-  //         : [updateData.tag];
-  //       // Clear existing tags for the transaction before adding the new ones
-  //       await TransactionTag.destroy({
-  //         where: { transactionId },
-  //       });
-
-  //       // Insert each tag individually
-  //       for (const tagId of tagsArray) {
-  //         await TransactionService.upsertTransactionTag(
-  //           transactionId,
-  //           tagsArray
-  //         );
-  //       }
-  //     }
-
-  //     console.log("Transaction updated successfully");
-  //     return updatedCount; // Return the number of affected rows
-  //   } catch (error) {
-  //     console.error(
-  //       `Error updating transaction with ID ${transactionId}: `,
-  //       error
-  //     );
-  //     throw new Error("Failed to update transaction");
-  //   }
-  // }
   static async updateTransaction(
     transactionId: string,
     updateData: UpdateTransactionData
   ): Promise<number> {
     try {
-      console.log("Account ID being passed:", updateData.accountId);
-
-      // Ensure the provided account exists
-      const account = await Account.findByPk(updateData.accountId);
-      if (!account) {
-        throw new Error("Account not found");
-      }
-      console.log("Account found:", account);
-      // Retrieve the transaction to update
       const transaction = await Transaction.findByPk(transactionId);
       if (!transaction) {
         throw new Error(`Transaction with ID ${transactionId} not found`);
       }
-      console.log("Transaction retrieved:", transaction);
-      // Ensure categoryId is a valid UUID and exists
       if (updateData.categoryId) {
         const categoryId = updateData.categoryId;
-
         const category = await Category.findByPk(categoryId);
         if (!category) {
           throw new Error(`Category with ID ${categoryId} not found`);
@@ -185,8 +123,6 @@ export class TransactionService {
         console.log("Category ID validated:", categoryId);
         updateData.categoryId = categoryId;
       }
-
-      // Ensure personId is consistent
       const personId =
         Array.isArray(updateData.personId) && updateData.personId.length > 0
           ? updateData.personId[0]
@@ -197,35 +133,32 @@ export class TransactionService {
         title: updateData.title ?? transaction.title,
         amount: updateData.amount ?? transaction.amount,
         categoryId: updateData.categoryId ?? transaction.categoryId,
-        type: updateData.type ?? transaction.type,
-        status: updateData.status ?? transaction.status,
+        transactionType:
+          updateData.transactionType ?? transaction.transactionType,
+        status: true,
         accountId: updateData.accountId ?? transaction.accountId,
-        personId: personId ?? transaction.personId, // Ensure personId is correctly assigned
+        personId: personId ?? transaction.personId,
+        tags: updateData.tags ?? [],
       };
 
       console.log("Final updated data:", updatedData);
-
-      // Update the transaction
       const [updatedCount] = await Transaction.update(updatedData, {
         where: { id: transactionId },
       });
 
-      console.log(
-        `${updatedCount} rows updated for transaction ID ${transactionId}`
-      );
-
       // Handle tags if provided
-      if (updateData.tag) {
-        const tagData = updateData.tag.map((item) => {
-          if (item.includes("-")) {
-            // This is a UUID (existing tag ID)
-            return { id: item };
-          } else {
-            // This is a new tag name
-            return { name: item };
-          }
+      if (updateData.tags) {
+        console.log("Processing tags:", updateData.tags);
+        const tagData = updateData.tags.map((item: any) => {
+          // Check if the tag is new or existing based on its value or id
+          const isExistingTag =
+            item.value?.includes("-") || item.id?.includes("-");
+          return {
+            id: isExistingTag ? item.value || item.id : undefined, // Use value or id for existing tags
+            name: !isExistingTag ? item.label : undefined, // Use label for new tags
+          };
         });
-
+        console.log("Tag data to upsert:", tagData);
         await TransactionService.upsertTransactionTag(transactionId, tagData);
         console.log("Tags upserted for transaction ID", transactionId);
       }
