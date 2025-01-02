@@ -6,25 +6,25 @@ import { Transaction } from "../models";
 interface CreateTransactionData {
   title: string;
   date: string;
-  amount: number;
+  amount?: number | null;
   categoryId?: string | null;
   personId?: string | null;
   transactionType?: string | null;
   tags?: string[];
   accountId?: string;
-  status: boolean;
+  status: "completed" | "pending" | "later";
 }
 
 interface UpdateTransactionData {
   title: string;
   date: string;
-  amount: number;
+  amount: number | null;
   categoryId: string | null;
   personId: string | null;
   transactionType: string | null;
   tags: any;
   accountId: string;
-  status: boolean;
+  status: "completed" | "pending" | "later";
 }
 
 export class TransactionController {
@@ -33,7 +33,7 @@ export class TransactionController {
     const {
       title,
       amount,
-      status = false,
+      status,
       date,
       transactionType,
       accountId,
@@ -45,10 +45,10 @@ export class TransactionController {
     console.log("Incoming transaction data:", req.body);
 
     try {
-      if (!title || !date || !amount) {
+      if (!title || !date) {
         return res.status(400).json({
           success: false,
-          message: "Title, date, amount are required",
+          message: "Title, date are required",
         });
       }
       if (isNaN(new Date(date).getTime())) {
@@ -74,7 +74,7 @@ export class TransactionController {
       const transaction = await TransactionService.createTransaction({
         title,
         amount,
-        status: false,
+        status: "pending",
         date,
         transactionType,
         categoryId:
@@ -96,32 +96,38 @@ export class TransactionController {
 
   static async getTransactions(req: Request, res: Response) {
     try {
+      // Extract query parameters from the request
       const order = (req.query.order as [string, "ASC" | "DESC"]) || [
         "date",
         "DESC",
       ];
-
       const pageAsNumber = Number.parseInt(req.query.page as string);
       const sizeAsNumber = Number.parseInt(req.query.size as string);
-      let page = 1;
-      if (!Number.isNaN(pageAsNumber) && pageAsNumber > 0) {
-        page = pageAsNumber;
-      }
-      let size = 10;
-      if (!Number.isNaN(sizeAsNumber) && sizeAsNumber > 0) {
-        size = sizeAsNumber;
-      }
-      const transcount = await Transaction.findAndCountAll({
-        limit: size,
-        offset: (page - 1) * size,
-        order: [order],
-      });
+      const status = req.query.status as string | undefined;
 
+      // Set default pagination values if not provided
+      const page =
+        !Number.isNaN(pageAsNumber) && pageAsNumber > 0 ? pageAsNumber : 1;
+      const size =
+        !Number.isNaN(sizeAsNumber) && sizeAsNumber > 0 ? sizeAsNumber : 3;
+
+      // Call the service to get the transactions
+      const { transactions, totalItems, currentPage } =
+        await TransactionService.getTransactions({
+          order,
+          page,
+          size,
+          status,
+        });
+   // Calculate total pages
+   const totalPages = Math.ceil(totalItems / size);
+
+      // Return the response with transaction data and pagination information
       return res.status(200).json({
         success: true,
-        transactions: transcount.rows,
-        totalItems: transcount.count,
-        totalPages: Math.ceil(transcount.count / size),
+        transactions,
+        totalItems,
+        totalPages,
         currentPage: page,
       });
     } catch (error) {
@@ -186,11 +192,13 @@ export class TransactionController {
         amount: amount ?? existingTransaction.amount,
         date: new Date(date) ?? existingTransaction.date,
         transactionType: transactionType ?? existingTransaction.transactionType,
-        status: true,
+        status: status ?? existingTransaction.status,
         accountId: accountId ?? existingTransaction.accountId,
         tags,
       };
-
+      if (status === "later") {
+        updatedTransactionData.status = "later";
+      }
       if (personId) {
         // console.log(`Validating person ID: ${personId}`);
         const personExists = await PersonService.getPersonById(personId);

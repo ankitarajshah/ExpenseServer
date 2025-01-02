@@ -9,5 +9,5 @@ router.get("/", AccountController.getAllAccount);
 router.post("/", AccountController.createAccount);
 
 router.delete("/:id", AccountController.deleteAccount);
-
+router.get("/:id", AccountController.getAccountById)
 export default router;

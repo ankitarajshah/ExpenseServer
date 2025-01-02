@@ -16,10 +16,13 @@ export class AccountService {
   }
 
   // Add more methods as needed, e.g., create, update, delete accounts
-  static async createAccount(accountData: any) {
+  static async createAccount(name: string, accNumber: string) {
     try {
-      const account = await Account.create(accountData);
-      return account;
+      const newAccount = await Account.create({
+        name,
+        accNumber
+      });
+      return newAccount;
     } catch (error) {
       throw new Error(
         "Error creating account: " +
@@ -27,7 +30,18 @@ export class AccountService {
       );
     }
   }
-
+  static async getAccountById(accountId: string) {
+    try {
+      // Retrieve the account by its ID
+      const account = await Account.findOne({
+        where: { id: accountId },
+      });
+      return account;
+    } catch (error) {
+      console.error("Error in getAccountById service:", error);
+      throw new Error("Error retrieving account");
+    }
+  }
   // Example of method to delete an account
   static async deleteAccount(id: string) {
     try {

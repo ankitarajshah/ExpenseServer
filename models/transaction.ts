@@ -1,19 +1,17 @@
 import { Model, DataTypes, Optional } from "sequelize";
-import sequelize from "../config/sequelize"; // Adjust the path as necessary
-import { TransactionTag } from "./transactiontag";
-import { Category } from "./category"; // Import the Category model
+import sequelize from "../config/sequelize";
+import { Category } from "./category";
 import { Account } from "./account";
 import { Person } from "./person";
 import { Tag } from "./tag";
 
-// Define attributes for the Transaction model
 interface TransactionAttributes {
   id: string;
   title: string;
-  amount: number;
+  amount: number | null;
   date: Date;
   transactionType: string | null;
-  status: boolean;
+  status: "completed" | "pending" | "later";
   categoryId?: string;
   accountId?: string;
   personId?: string;
@@ -26,7 +24,7 @@ interface TransactionCreationAttributes
   extends Optional<TransactionAttributes, "id" | "createdAt" | "updatedAt"> {
   title: string;
   date: Date;
-  amount: number;
+  amount: number | null;
   tags?: string[];
 }
 
@@ -37,10 +35,10 @@ class Transaction
 {
   public id!: string;
   public title!: string;
-  public amount!: number;
+  public amount!: number | null;
   public date!: Date;
   public transactionType!: string | null;
-  public status!: boolean;
+  public status!: "completed" | "pending" | "later";
   public categoryId?: string;
   public accountId?: string;
   public personId?: string;
@@ -76,33 +74,23 @@ class Transaction
     if (!values.date) {
       throw new Error("Date is required");
     }
-    if (!values.amount) {
-      throw new Error("Amount is required");
-    }
   }
 
   static validateUpdate(values: any) {
-    if (
-      !values.title ||
-      !values.date ||
-      !values.amount ||
-      !values.transactionType ||
-      values.status === undefined
-    ) {
+    if (!values.title || !values.date || values.status) {
       throw new Error("All fields are required for update");
     }
   }
 }
 
-// Initialize the Transaction model
 const initTransactionModel = (sequelizeInstance: any) => {
   Transaction.init(
     {
       id: {
-        type: DataTypes.UUID, // UUID type
+        type: DataTypes.UUID,
         allowNull: false,
-        primaryKey: true, // Primary key
-        defaultValue: DataTypes.UUIDV4, // Automatically generate UUID
+        primaryKey: true,
+        defaultValue: DataTypes.UUIDV4,
       },
       title: {
         type: DataTypes.STRING,
@@ -110,10 +98,10 @@ const initTransactionModel = (sequelizeInstance: any) => {
       },
       amount: {
         type: DataTypes.FLOAT,
-        allowNull: false,
+        allowNull: true,
       },
       date: {
-        type: DataTypes.DATE, // Correctly set to DATE
+        type: DataTypes.DATE,
         allowNull: false,
       },
       transactionType: {
@@ -121,15 +109,15 @@ const initTransactionModel = (sequelizeInstance: any) => {
         allowNull: true,
       },
       status: {
-        type: DataTypes.BOOLEAN,
-        allowNull: true, 
-        defaultValue: false,
+        type: DataTypes.ENUM("completed", "pending", "later"),
+        allowNull: false,
+        defaultValue: "pending",
       },
       categoryId: {
         type: DataTypes.UUID,
         allowNull: true,
         references: {
-          model: "Categories", // References the Categories table
+          model: "Categories",
           key: "id",
         },
       },
@@ -137,7 +125,7 @@ const initTransactionModel = (sequelizeInstance: any) => {
         type: DataTypes.UUID,
         allowNull: true,
         references: {
-          model: "Accounts", // References the Accounts table
+          model: "Accounts",
           key: "id",
         },
       },
@@ -145,16 +133,16 @@ const initTransactionModel = (sequelizeInstance: any) => {
         type: DataTypes.UUID,
         allowNull: true,
         references: {
-          model: "Person", // References the Person table
+          model: "Person",
           key: "id",
         },
       },
     },
     {
-      sequelize: sequelizeInstance, // Pass the sequelize instance
-      modelName: "Transaction", // Model name
-      tableName: "Transactions", // Table name
-      timestamps: true, // Enable timestamps for createdAt/updatedAt
+      sequelize: sequelizeInstance,
+      modelName: "Transaction",
+      tableName: "Transactions",
+      timestamps: true,
       hooks: {
         beforeCreate: (transaction, options) => {
           Transaction.validateCreation(transaction);

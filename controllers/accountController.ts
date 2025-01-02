@@ -20,18 +20,22 @@ export class AccountController {
 
   static async createAccount(req: Request, res: Response) {
     try {
-      const accountData = req.body;
-      const newAccount = await AccountService.createAccount(accountData);
-      res.status(201).json(newAccount);
-    } catch (error: unknown) {
-      if (error instanceof Error) {
-        res.status(500).json({ message: error.message });
-      } else {
-        res.status(500).json({ message: "An unknown error occurred." });
-      }
+      const { name, accNumber } = req.body;
+      const account = await AccountService.createAccount(name, accNumber);
+      return res.status(201).json(account);
+    } catch (error: any) {
+      return res.status(400).json({ error: error.message });
     }
   }
-
+  static async getAccountById(req: Request, res: Response) {
+    try {
+      const { id } = req.params;
+      const account = await AccountService.getAccountById(id);
+      return res.status(200).json(account);
+    } catch (error: any) {
+      return res.status(404).json({ error: error.message });
+    }
+  }
   static async deleteAccount(req: Request, res: Response) {
     const { id } = req.params;
     try {

@@ -6,6 +6,7 @@ import sequelize from "../config/sequelize";
 interface AccountAttributes {
   id: string; // UUID
   name: string;
+  accNumber: string;
   createdAt?: Date; // Optional, auto-generated
   updatedAt?: Date; // Optional, auto-generated
 }
@@ -19,6 +20,7 @@ export class Account
 {
   public id!: string; // UUID
   public name!: string;
+  public accNumber!: string;
   public readonly createdAt!: Date; // Automatically set
   public readonly updatedAt!: Date; // Automatically set
 
@@ -43,6 +45,11 @@ export const initAccountModel = (sequelizeInstance: any) => {
       name: {
         type: DataTypes.STRING,
         allowNull: false,
+      },
+      accNumber: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        unique: true,
       },
     },
     {

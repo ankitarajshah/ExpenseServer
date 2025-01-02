@@ -9,26 +9,31 @@ import { Person } from "../models";
 interface UpdateTransactionData {
   title: string;
   date: string;
-  amount: number;
+  amount: number | null;
   categoryId: string | null;
   personId: string;
   transactionType: string | null;
   tags: string[];
   accountId: string;
-  status: boolean;
+  status: "completed" | "pending" | "later";
 }
-
+interface GetTransactionsParams {
+  order: [string, "ASC" | "DESC"];
+  page: number;
+  size: number;
+  status?: string;
+}
 export class TransactionService {
   static async createTransaction(transactionData: {
     title: string;
     date: string;
-    amount: number;
+    amount?: number | null;
     categoryId?: string;
     personId?: string | null;
     transactionType?: string | null;
     tags?: string[];
     accountId?: string;
-    status: boolean;
+    status: "completed" | "pending" | "later";
   }) {
     const {
       title,
@@ -64,17 +69,37 @@ export class TransactionService {
     return newTransaction;
   }
 
-  static async getTransactions(query?: { order: [string, "ASC" | "DESC"] }) {
+  static async getTransactions({
+    order = ["date", "DESC"],
+    page,
+    size,
+    status,
+  }: GetTransactionsParams) {
     try {
-      return await Transaction.findAll({
-        order: query ? [query.order] : [["date", "DESC"]],
+      const filters: any = {};
+      if (status) filters.status = status;
+      const offset = (page - 1) * size;
+
+      // Find and count transactions based on the status and pagination parameters
+      const transcount = await Transaction.findAndCountAll({
+        where: filters, // If status is provided, filter by status, else ignore
+        limit: size,
+        offset,
+        order: [order],
       });
+
+      // Return the paginated response
+      return {
+        transactions: transcount.rows,
+        totalItems: transcount.count,
+        totalPages: Math.ceil(transcount.count / size),
+        currentPage: page,
+      };
     } catch (error) {
-      console.error("Failed to fetch transactions:", error);
+      console.error("Error fetching transactions:", error);
       throw new Error("Failed to fetch transactions");
     }
   }
-
   static async getTransactionById(transactionId: string) {
     try {
       // Fetch the transaction by ID with its associated data
@@ -135,12 +160,14 @@ export class TransactionService {
         categoryId: updateData.categoryId ?? transaction.categoryId,
         transactionType:
           updateData.transactionType ?? transaction.transactionType,
-        status: true,
+        status: updateData.status,
         accountId: updateData.accountId ?? transaction.accountId,
         personId: personId ?? transaction.personId,
         tags: updateData.tags ?? [],
       };
-
+      if (updateData.status === "later") {
+        updatedData.status = "later";
+      }
       console.log("Final updated data:", updatedData);
       const [updatedCount] = await Transaction.update(updatedData, {
         where: { id: transactionId },
