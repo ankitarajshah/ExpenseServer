@@ -10,7 +10,9 @@ import transactionRoutes from "./routes/transactionRoutes";
 import tagRoutes from "./routes/tagRoutes";
 
 const app: Express = express();
+console.log("models/index.ts loaded");
 
+console.log("typeof initModels:", typeof initModels);
 initModels(sequelize);
 app.use(cors());
 app.use(express.json());

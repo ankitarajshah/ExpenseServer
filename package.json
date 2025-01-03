@@ -2,11 +2,11 @@
   "name": "mern_expense_manager_server",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "app.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node dist/index.js",
-    "dev": "nodemon --exec ts-node src/index.ts",
+    "start": "nodemon app.ts",
+    "dev": "nodemon --exec ts-node app.ts",
     "build": "tsc",
     "prestart": "npm run build",
     "migrate": "ts-node ./node_modules/.bin/sequelize-cli db:migrate",
@@ -38,6 +38,6 @@
     "@types/cors": "^2.8.17",
     "@types/sequelize": "^4.28.20",
     "@types/uuid": "^10.0.0",
-    "nodemon": "^3.1.5"
+    "nodemon": "^3.1.9"
   }
 }

@@ -9,7 +9,7 @@ module.exports = {
         type: Sequelize.UUID,
         defaultValue: Sequelize.UUIDV4,
       },
-      name: {
+      title: {
         type: Sequelize.STRING,
         allowNull: false,
         unique: true, // Ensure names are unique
