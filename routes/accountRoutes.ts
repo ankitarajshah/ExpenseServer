@@ -1,4 +1,4 @@
-// routes/accountRoutes.ts
+
 import { Router } from "express";
 import { AccountController } from "../controllers/accountController";
 

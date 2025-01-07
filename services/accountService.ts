@@ -1,4 +1,4 @@
-// services/accountService.ts
+
 import { Account } from "../models/account";
 
 export class AccountService {

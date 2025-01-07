@@ -4,16 +4,16 @@ const router = Router();
 
 import { CategoryController } from "../controllers/categoryController";
 
-// Define routes for Category
+
 router.get("/hierarchy", CategoryController.getHierarchy);
-// router.get("/", CategoryController.fetchCategories);
+
 router.get("/", CategoryController.getAllCategories);
 router.get("/fetch", CategoryController.fetchCategories);
 router.get("/:id", CategoryController.getCategoryById);
 router.post("/", CategoryController.createCategory);
 router.put("/:id", CategoryController.updateCategory);
 router.delete("/:id", CategoryController.deleteCategory);
-// Route to fetch categories by parent ID
+
 router.get("/categories/parent/:parentId", async (req, res) => {
   try {
     const parentId = req.params.parentId;
