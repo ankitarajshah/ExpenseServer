@@ -41,7 +41,6 @@ export class TransactionController {
       tags,
     }: CreateTransactionData = req.body;
 
-    console.log("Incoming transaction data:", req.body);
 
     try {
       if (!title || !date) {
@@ -192,7 +191,6 @@ export class TransactionController {
       if (personId) {
         const personExists = await PersonService.getPersonById(personId);
         if (!personExists) {
-          console.log(`Invalid person ID: ${personId}`);
           return res
             .status(400)
             .json({ success: false, message: "Invalid person ID" });
@@ -205,7 +203,7 @@ export class TransactionController {
           categoryId
         );
         if (!categoryExists) {
-          console.log(`Category with ID ${categoryId} not found`);
+         
           return res
             .status(400)
             .json({ success: false, message: "Category not found" });
@@ -213,13 +211,13 @@ export class TransactionController {
         updatedTransactionData.categoryId = categoryId;
       }
 
-      console.log("Updating transaction with data:", updatedTransactionData);
+
       const updateResult = await TransactionService.updateTransaction(
         transactionId,
         updatedTransactionData
       );
       if (updateResult === 0) {
-        console.log(`Failed to update transaction ID ${transactionId}`);
+      
         return res
           .status(400)
           .json({ success: false, message: "Failed to update transaction" });
@@ -228,8 +226,7 @@ export class TransactionController {
         tags: { label: string; value: string; id?: string }[]
       ) {
         return tags.map((tag) => {
-          console.log(tags, "tagstags");
-          if (tag.value) {
+               if (tag.value) {
             return { id: tag.value };
           } else {
             return { title: tag.label };
@@ -238,9 +235,9 @@ export class TransactionController {
       }
 
       if (tags) {
-        console.log(`Upserting tags for transaction ID ${transactionId}`);
+   
         const tagData = processTags(tags);
-        console.log(tagData, "tagDAtatagDAta");
+       
         try {
           await TransactionService.upsertTransactionTag(transactionId, tagData);
           console.log("Tags upserted successfully");

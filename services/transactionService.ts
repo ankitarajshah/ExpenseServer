@@ -49,7 +49,7 @@ export class TransactionService {
     const transactionDate = typeof date === "string" ? new Date(date) : date;
     const accountIdString = Array.isArray(accountId) ? accountId[0] : accountId;
 
-    console.log("Creating transaction with accountId:", accountIdString);
+
 
     const newTransaction = await Transaction.create({
       title,
@@ -139,7 +139,7 @@ export class TransactionService {
         if (!category) {
           throw new Error(`Category with ID ${categoryId} not found`);
         }
-        console.log("Category ID validated:", categoryId);
+    
         updateData.categoryId = categoryId;
       }
       const personId =
@@ -161,13 +161,13 @@ export class TransactionService {
       if (updateData.status === "later") {
         updatedData.status = "later";
       }
-      console.log("Final updated data:", updatedData);
+    
       const [updatedCount] = await Transaction.update(updatedData, {
         where: { id: transactionId },
       });
 
       if (updateData.tags) {
-        console.log("Processing tags:", updateData.tags);
+      
         const tagData = updateData.tags.map((item: any) => {
           const isExistingTag =
             item.value?.includes("-") || item.id?.includes("-");
@@ -176,12 +176,12 @@ export class TransactionService {
             name: !isExistingTag ? item.label : undefined,
           };
         });
-        console.log("Tag data to upsert:", tagData);
+      
         await TransactionService.upsertTransactionTag(transactionId, tagData);
-        console.log("Tags upserted for transaction ID", transactionId);
+ 
       }
 
-      console.log("Transaction updated successfully");
+     
       return updatedCount;
     } catch (error) {
       console.error(
@@ -229,8 +229,6 @@ export class TransactionService {
           })
         )
       );
-
-      console.log(`Tags updated for transaction ${transactionId}`);
     } catch (error) {
       console.error(`Failed to update transaction tags: `, error);
       throw new Error("Failed to update transaction tags");

@@ -2,10 +2,8 @@ import { Request, Response } from "express";
 import TagService from "../services/tagService";
 class TagController {
   static async createTag(req: Request, res: Response) {
-    console.log("tagDatatagDatatagData");
     try {
       const tagData = req.body;
-      console.log("tagDatatagDatatagData", tagData, req.body);
       const tag = await TagService.createTag(tagData);
       res.status(201).json(tag);
     } catch (error) {
