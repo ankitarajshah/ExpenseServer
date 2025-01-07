@@ -46,7 +46,7 @@ module.exports = {
         type: Sequelize.UUID,
         allowNull: true,
         references: {
-          model: "Person", // Ensure this matches the correct model name
+          model: "Person", 
           key: "id",
         },
       },

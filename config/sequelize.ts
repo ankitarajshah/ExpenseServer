@@ -1,6 +1,6 @@
 import { Sequelize } from "sequelize-typescript";
 import { Dialect } from "sequelize";
-import { currentConfig } from "./dbConfig"; // Make sure this file exports the correct configuration
+import { currentConfig } from "./dbConfig"; 
 const sequelize = new Sequelize(
   currentConfig.database as string,
   currentConfig.username as string,

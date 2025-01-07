@@ -12,7 +12,7 @@ module.exports = {
       title: {
         type: Sequelize.STRING,
         allowNull: false,
-        unique: true, // Ensure names are unique
+        unique: true, 
       },
       createdAt: {
         allowNull: false,

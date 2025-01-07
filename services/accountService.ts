@@ -5,7 +5,6 @@ export class AccountService {
   static async getAllAccounts() {
     try {
       const accounts = await Account.findAll();
-      // console.log(accounts, "Account service");
       return accounts;
     } catch (error) {
       throw new Error(
@@ -15,12 +14,11 @@ export class AccountService {
     }
   }
 
-  // Add more methods as needed, e.g., create, update, delete accounts
   static async createAccount(name: string, accNumber: string) {
     try {
       const newAccount = await Account.create({
         name,
-        accNumber
+        accNumber,
       });
       return newAccount;
     } catch (error) {
@@ -32,7 +30,6 @@ export class AccountService {
   }
   static async getAccountById(accountId: string) {
     try {
-      // Retrieve the account by its ID
       const account = await Account.findOne({
         where: { id: accountId },
       });
@@ -42,11 +39,11 @@ export class AccountService {
       throw new Error("Error retrieving account");
     }
   }
-  // Example of method to delete an account
+
   static async deleteAccount(id: string) {
     try {
       const result = await Account.destroy({ where: { id } });
-      return result; // Returns number of rows deleted
+      return result;
     } catch (error) {
       throw new Error(
         "Error deleting account: " +

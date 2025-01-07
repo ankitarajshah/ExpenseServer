@@ -11,23 +11,23 @@ module.exports = {
       },
       transactionId: {
         type: Sequelize.UUID,
-        allowNull: false, // Ensure that the transactionId cannot be null
+        allowNull: false, 
         references: {
-          model: "Transactions", // Reference to Transactions table
+          model: "Transactions", 
           key: "id",
         },
-        onDelete: "CASCADE", // Optional: Delete TransactionTags when a Transaction is deleted
-        onUpdate: "CASCADE", // Optional: Update transactionId when Transactions are updated
+        onDelete: "CASCADE", 
+        onUpdate: "CASCADE",
       },
       tagId: {
         type: Sequelize.UUID,
-        allowNull: false, // Ensure that the tagId cannot be null
+        allowNull: false, 
         references: {
-          model: "Tags", // Reference to Tags table
+          model: "Tags",
           key: "id",
         },
-        onDelete: "CASCADE", // Optional: Delete TransactionTags when a Tag is deleted
-        onUpdate: "CASCADE", // Optional: Update tagId when Tags are updated
+        onDelete: "CASCADE", 
+        onUpdate: "CASCADE", 
       },
       createdAt: {
         allowNull: false,

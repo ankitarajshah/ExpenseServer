@@ -18,15 +18,14 @@ module.exports = {
         allowNull: false,
       },
       parentId: {
-        // Add this for self-referencing
         type: Sequelize.UUID,
         allowNull: true,
         references: {
-          model: "Categories", // Self-reference for hierarchical structure
+          model: "Categories", 
           key: "id",
         },
-        onDelete: "SET NULL", // Optional: handle deletion
-        onUpdate: "CASCADE", // Optional: handle updates
+        onDelete: "SET NULL",
+        onUpdate: "CASCADE", 
       },
       createdAt: {
         allowNull: false,

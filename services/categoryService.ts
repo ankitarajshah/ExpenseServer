@@ -1,16 +1,14 @@
 import { Category, CategoryCreationAttributes } from "../models/category";
 import sequelize from "../config/sequelize";
 
-// Define a type for the structured category
 export interface CategoryHierarchy {
   id: string;
   name: string;
   parentId: string | null;
   level: number;
-  subcategories: CategoryHierarchy[]; // Recursive type definition
+  subcategories: CategoryHierarchy[];
 }
 export class CategoryService {
-  // Fetch all categories with subcategories, with optional pagination
   static async getAllCategories(limit?: number, offset?: number) {
     try {
       const categories = await Category.findAll({
@@ -18,7 +16,7 @@ export class CategoryService {
         limit,
         offset,
       });
-      // console.log(categories, "categories service");
+
       return this.buildHierarchy(categories);
     } catch (error) {
       throw new Error(
@@ -28,7 +26,6 @@ export class CategoryService {
     }
   }
 
-  // Fetch a single category by ID
   static async getCategoryById(
     id: string,
     includeSubcategories: boolean = false
@@ -40,7 +37,7 @@ export class CategoryService {
           ? [
               {
                 model: Category,
-                as: "subcategories", // The alias defined in the model
+                as: "subcategories",
               },
             ]
           : [],
@@ -57,7 +54,6 @@ export class CategoryService {
     }
   }
 
-  // Method to find categories with parent-child relationships
   static async findCategoriesWithParent() {
     try {
       return await Category.findAll({
@@ -83,7 +79,6 @@ export class CategoryService {
     }
   }
 
-  // Helper function to build the hierarchical structure
   private static buildHierarchy(categories: Category[]): CategoryHierarchy[] {
     const map: { [key: string]: CategoryHierarchy } = {};
     const roots: CategoryHierarchy[] = [];
@@ -108,7 +103,6 @@ export class CategoryService {
     return roots;
   }
 
-  // Fetch all categories with subcategories
   static async getCategoriesWithSubcategories() {
     try {
       const categories = await Category.findAll({
@@ -144,7 +138,6 @@ export class CategoryService {
     }
   }
 
-  // Fetch categories with parent-child relationships using raw SQL
   static async fetchCategoriesWithSubcategoriesRaw() {
     try {
       const [results] = await sequelize.query(`
@@ -165,12 +158,11 @@ export class CategoryService {
     }
   }
 
-  // Helper function to compute the level of the category
   private static async computeCategoryLevel(
     parentId: string | null
   ): Promise<number> {
     if (!parentId) {
-      return 1; // Level 1 for top-level categories
+      return 1;
     }
 
     const maxLevelRecord = await Category.findAll({
@@ -186,7 +178,6 @@ export class CategoryService {
     return (maxLevelRecord || 0) + 1;
   }
 
-  // Fetch all categories in hierarchical structure
   static async getCategoryHierarchy() {
     try {
       const categories = await Category.findAll({ raw: true });
@@ -199,7 +190,6 @@ export class CategoryService {
     }
   }
 
-  // Create a new category with dynamic level assignment
   static async createCategory(
     categoryData: Partial<CategoryCreationAttributes>
   ) {
@@ -218,7 +208,7 @@ export class CategoryService {
 
       const category = await Category.create({
         ...categoryData,
-        level, // Assign the dynamically calculated level here
+        level,
       } as CategoryCreationAttributes);
 
       return category;
@@ -230,7 +220,6 @@ export class CategoryService {
     }
   }
 
-  // Create a new sub-subcategory with dynamic level assignment
   static async createSubSubCategory(
     subSubCategoryData: Partial<CategoryCreationAttributes>
   ) {
@@ -265,7 +254,6 @@ export class CategoryService {
     }
   }
 
-  // Update an existing category, including updating its level dynamically if parentId changes
   static async updateCategory(
     id: string,
     categoryData: Partial<CategoryCreationAttributes>
@@ -303,7 +291,6 @@ export class CategoryService {
     }
   }
 
-  // Delete a category by ID, including all its subcategories
   static async deleteCategory(id: string) {
     try {
       const category = await Category.findByPk(id, {

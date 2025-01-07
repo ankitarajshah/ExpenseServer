@@ -5,19 +5,19 @@ module.exports = {
   async up(queryInterface, Sequelize) {
     await queryInterface.bulkInsert("Person", [
       {
-        id: uuidv4(), // Generate a new UUID
+        id: uuidv4(), 
         name: "Person 1",
         createdAt: new Date(),
         updatedAt: new Date(),
       },
       {
-        id: uuidv4(), // Generate a new UUID
+        id: uuidv4(), 
         name: "Person 2",
         createdAt: new Date(),
         updatedAt: new Date(),
       },
       {
-        id: uuidv4(), // Generate a new UUID
+        id: uuidv4(), 
         name: "Person 3",
         createdAt: new Date(),
         updatedAt: new Date(),

@@ -1,11 +1,10 @@
 import { Person, PersonCreationAttributes } from "../models/person";
 
 export class PersonService {
-  // Fetch all persons
   static async getAllPersons() {
     try {
       const persons = await Person.findAll();
-      // console.log(persons, "person service");
+
       return persons;
     } catch (error) {
       throw new Error(
@@ -15,7 +14,6 @@ export class PersonService {
     }
   }
 
-  // Fetch a person by ID
   static async getPersonById(id: string) {
     try {
       const person = await Person.findByPk(id);
@@ -31,11 +29,10 @@ export class PersonService {
     }
   }
 
-  // Create a new person
   static async createPerson(personData: PersonCreationAttributes) {
     try {
       const person = await Person.create(personData);
-      // console.log(person, "created person");
+
       return person;
     } catch (error) {
       throw new Error(
@@ -45,18 +42,16 @@ export class PersonService {
     }
   }
 
-  // Delete a person by ID
   static async deletePerson(id: string) {
     try {
-      // Check if the person exists before trying to delete
       const person = await Person.findByPk(id);
       if (!person) {
         throw new Error("Person not found");
       }
 
       const result = await Person.destroy({ where: { id } });
-      // console.log(`Deleted person with ID: ${id}`);
-      return result > 0; // Return true if a person was deleted
+
+      return result > 0;
     } catch (error) {
       throw new Error(
         "Error deleting person: " +

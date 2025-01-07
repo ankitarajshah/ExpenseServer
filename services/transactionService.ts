@@ -5,7 +5,6 @@ import { Account } from "../models";
 import { Tag } from "../models";
 import { Person } from "../models";
 
-// Define the UpdateTransactionData interface at the top of the file
 interface UpdateTransactionData {
   title: string;
   date: string;
@@ -47,13 +46,11 @@ export class TransactionService {
       tags,
     } = transactionData;
 
-    // Convert date to a Date object if it's a string
     const transactionDate = typeof date === "string" ? new Date(date) : date;
     const accountIdString = Array.isArray(accountId) ? accountId[0] : accountId;
 
     console.log("Creating transaction with accountId:", accountIdString);
 
-    // Create a new transaction and associate it with the account
     const newTransaction = await Transaction.create({
       title,
       amount,
@@ -80,15 +77,13 @@ export class TransactionService {
       if (status) filters.status = status;
       const offset = (page - 1) * size;
 
-      // Find and count transactions based on the status and pagination parameters
       const transcount = await Transaction.findAndCountAll({
-        where: filters, // If status is provided, filter by status, else ignore
+        where: filters,
         limit: size,
         offset,
         order: [order],
       });
 
-      // Return the paginated response
       return {
         transactions: transcount.rows,
         totalItems: transcount.count,
@@ -102,12 +97,11 @@ export class TransactionService {
   }
   static async getTransactionById(transactionId: string) {
     try {
-      // Fetch the transaction by ID with its associated data
       const transaction = await Transaction.findByPk(transactionId, {
         include: [
-          { model: Category, as: "category" }, // Include associated category with alias
-          { model: Person, as: "person" }, // Include associated person with alias
-          { model: Account, as: "account" }, // Include associated account with alias
+          { model: Category, as: "category" },
+          { model: Person, as: "person" },
+          { model: Account, as: "account" },
           {
             model: Tag,
             as: "tags",
@@ -153,7 +147,6 @@ export class TransactionService {
           ? updateData.personId[0]
           : updateData.personId;
 
-      // Prepare updated data
       const updatedData: any = {
         title: updateData.title ?? transaction.title,
         amount: updateData.amount ?? transaction.amount,
@@ -173,16 +166,14 @@ export class TransactionService {
         where: { id: transactionId },
       });
 
-      // Handle tags if provided
       if (updateData.tags) {
         console.log("Processing tags:", updateData.tags);
         const tagData = updateData.tags.map((item: any) => {
-          // Check if the tag is new or existing based on its value or id
           const isExistingTag =
             item.value?.includes("-") || item.id?.includes("-");
           return {
-            id: isExistingTag ? item.value || item.id : undefined, // Use value or id for existing tags
-            name: !isExistingTag ? item.label : undefined, // Use label for new tags
+            id: isExistingTag ? item.value || item.id : undefined,
+            name: !isExistingTag ? item.label : undefined,
           };
         });
         console.log("Tag data to upsert:", tagData);
@@ -203,20 +194,17 @@ export class TransactionService {
 
   static async upsertTransactionTag(
     transactionId: string,
-    tagData: Array<{ id?: string; name?: string }> // Accept an array of objects with either id (for existing tags) or name (for new tags)
+    tagData: Array<{ id?: string; name?: string }>
   ): Promise<void> {
     try {
-      // Separate existing tag IDs and new tags (by name)
       const existingTags = tagData.filter((tag) => tag.id);
-      const newTagsData = tagData.filter((tag) => !tag.id); // Tags with names to be created
+      const newTagsData = tagData.filter((tag) => !tag.id);
 
-      // Insert new tags into the `tags` table if they don't already exist
       const newTags = await Promise.all(
         newTagsData.map(async (tag) => {
           try {
-            // Create new tag with provided name
-            const createdTag = await Tag.create({ title: tag.name ?? "" }); // Ensure 'name' is mapped to 'title' in the model
-            return createdTag.id; // Return the ID of the newly created tag
+            const createdTag = await Tag.create({ title: tag.name ?? "" });
+            return createdTag.id;
           } catch (error) {
             console.error(`Failed to create new tag ${tag.name}: `, error);
             throw new Error("Failed to create new tag");
@@ -224,18 +212,15 @@ export class TransactionService {
         })
       );
 
-      // Combine existing tag IDs with new tag IDs (created in the previous step)
       const allTagIds = [
-        ...existingTags.map((tag) => tag.id!).filter((id) => id !== undefined), // Ensure all `id` values are defined
+        ...existingTags.map((tag) => tag.id!).filter((id) => id !== undefined),
         ...newTags,
       ];
 
-      // Clear existing tags for the transaction
       await TransactionTag.destroy({
         where: { transactionId },
       });
 
-      // Upsert the tags for the transaction, ensuring `tagId` is always a string
       await Promise.all(
         allTagIds.map((tagId) =>
           TransactionTag.upsert({

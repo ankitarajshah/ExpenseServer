@@ -20,17 +20,15 @@ class Category
   extends Model<CategoryAttributes, CategoryCreationAttributes>
   implements CategoryAttributes
 {
-  public id!: string; // UUID
-  public name!: string; // Category name
-  public parentId?: string; // UUID for self-referencing
-  public level!: number; // Level of the category
-  public readonly createdAt!: Date; // Automatically set by Sequelize
-  public readonly updatedAt!: Date; // Automatically set by Sequelize
+  public id!: string;
+  public name!: string;
+  public parentId?: string;
+  public level!: number;
+  public readonly createdAt!: Date;
+  public readonly updatedAt!: Date;
 
-  // Include the subcategories property for TypeScript
-  public subcategories?: Category[]; // Optional: Array of subcategories
+  public subcategories?: Category[];
 
-  // Associations
   static associate(models: any) {
     Category.hasMany(models.Category, {
       foreignKey: "parentId",
@@ -49,7 +47,6 @@ class Category
     Category.hasMany(Category, { as: "children", foreignKey: "parentId" });
   }
 
-  // Recursive helper to update descendants' levels
   static async updateDescendantLevels(parentId: string, parentLevel: number) {
     const subcategories = await Category.findAll({ where: { parentId } });
     for (const subcategory of subcategories) {
@@ -63,7 +60,6 @@ class Category
   }
 }
 
-// Initialize the Category model
 const initCategoryModel = (sequelizeInstance: typeof sequelize) => {
   Category.init(
     {
@@ -99,7 +95,6 @@ const initCategoryModel = (sequelizeInstance: typeof sequelize) => {
     }
   );
 
-  // Hook to set level and handle descendant updates
   Category.addHook("beforeCreate", async (category: Category) => {
     if (category.parentId) {
       const parentCategory = await Category.findByPk(category.parentId);
@@ -108,7 +103,6 @@ const initCategoryModel = (sequelizeInstance: typeof sequelize) => {
         throw new Error("Parent category does not exist");
       }
 
-      // Check if parent is the category itself (prevents circular references)
       if (parentCategory.id === category.id) {
         throw new Error("A category cannot be its own parent");
       }
@@ -119,12 +113,10 @@ const initCategoryModel = (sequelizeInstance: typeof sequelize) => {
     }
   });
 
-  // Hook to update descendant levels after category is updated
   Category.addHook("afterUpdate", async (category: Category) => {
     await Category.updateDescendantLevels(category.id, category.level);
   });
 
-  // Hook to prevent deep hierarchy exceeding a certain level
   const MAX_LEVEL = 10;
   Category.addHook("beforeCreate", (category) => {
     if ((category as Category).level > MAX_LEVEL) {

@@ -28,7 +28,6 @@ interface UpdateTransactionData {
 }
 
 export class TransactionController {
-  // Create a new transaction
   static async createTransaction(req: Request, res: Response) {
     const {
       title,
@@ -56,17 +55,16 @@ export class TransactionController {
           .status(400)
           .json({ success: false, message: "Invalid date format" });
       }
-      // Validate incoming data here if necessary
-      // const accountId = account;
+
       const account = accountId
         ? Array.isArray(accountId)
           ? accountId.filter((id) => id !== undefined)
           : [accountId]
         : [];
-      // console.log(account, "acccccIDaaaaa");
+
       const tagsArray = Array.isArray(tags) ? tags : tags ? [tags] : [];
       const transactionCategoryId = Array.isArray(categoryId)
-        ? categoryId.filter((id) => id !== undefined && id !== null) // Filter out both undefined and null
+        ? categoryId.filter((id) => id !== undefined && id !== null)
         : categoryId
         ? [categoryId]
         : [];
@@ -80,7 +78,7 @@ export class TransactionController {
         categoryId:
           transactionCategoryId.length > 0
             ? transactionCategoryId[0]
-            : undefined, // Ensure categoryId is either string or undefined
+            : undefined,
         personId,
         tags: tagsArray,
         accountId,
@@ -96,7 +94,6 @@ export class TransactionController {
 
   static async getTransactions(req: Request, res: Response) {
     try {
-      // Extract query parameters from the request
       const order = (req.query.order as [string, "ASC" | "DESC"]) || [
         "date",
         "DESC",
@@ -105,13 +102,11 @@ export class TransactionController {
       const sizeAsNumber = Number.parseInt(req.query.size as string);
       const status = req.query.status as string | undefined;
 
-      // Set default pagination values if not provided
       const page =
         !Number.isNaN(pageAsNumber) && pageAsNumber > 0 ? pageAsNumber : 1;
       const size =
         !Number.isNaN(sizeAsNumber) && sizeAsNumber > 0 ? sizeAsNumber : 3;
 
-      // Call the service to get the transactions
       const { transactions, totalItems, currentPage } =
         await TransactionService.getTransactions({
           order,
@@ -119,10 +114,9 @@ export class TransactionController {
           size,
           status,
         });
-   // Calculate total pages
-   const totalPages = Math.ceil(totalItems / size);
 
-      // Return the response with transaction data and pagination information
+      const totalPages = Math.ceil(totalItems / size);
+
       return res.status(200).json({
         success: true,
         transactions,
@@ -140,7 +134,7 @@ export class TransactionController {
 
   static async getTransactionById(req: Request, res: Response) {
     const transactionId = req.params.id;
-    //  console.log(`Fetching transaction with ID: ${transactionId}`);
+
     try {
       const transaction = await TransactionService.getTransactionById(
         transactionId
@@ -174,19 +168,15 @@ export class TransactionController {
     }: UpdateTransactionData = req.body;
 
     try {
-      //  console.log(`Searching for transaction ID: ${transactionId}`);
       const existingTransaction = await TransactionService.getTransactionById(
         transactionId
       );
       if (!existingTransaction) {
-        // console.log(`Transaction with ID ${transactionId} not found`);
         return res
           .status(404)
           .json({ success: false, message: "Transaction not found" });
       }
-      // console.log("Existing transaction:", existingTransaction);
 
-      // Prepare the updated transaction data
       const updatedTransactionData: any = {
         title: title ?? existingTransaction.title,
         amount: amount ?? existingTransaction.amount,
@@ -200,7 +190,6 @@ export class TransactionController {
         updatedTransactionData.status = "later";
       }
       if (personId) {
-        // console.log(`Validating person ID: ${personId}`);
         const personExists = await PersonService.getPersonById(personId);
         if (!personExists) {
           console.log(`Invalid person ID: ${personId}`);
@@ -212,7 +201,6 @@ export class TransactionController {
       }
 
       if (categoryId) {
-        // console.log(`Validating category ID: ${categoryId}`);
         const categoryExists = await CategoryService.getCategoryById(
           categoryId
         );
@@ -242,10 +230,8 @@ export class TransactionController {
         return tags.map((tag) => {
           console.log(tags, "tagstags");
           if (tag.value) {
-            // This tag already exists (existing tag ID)
             return { id: tag.value };
           } else {
-            // This is a new tag (new tag name)
             return { title: tag.label };
           }
         });
@@ -266,13 +252,11 @@ export class TransactionController {
         }
       }
 
-      // Fetch the updated transaction
       const updatedTransaction = await TransactionService.getTransactionById(
         transactionId
       );
       console.log("Updated transaction:", updatedTransaction);
 
-      // Return the updated transaction in the response
       return res
         .status(200)
         .json({ success: true, transaction: updatedTransaction });
@@ -284,7 +268,6 @@ export class TransactionController {
     }
   }
 
-  // Delete a transaction by ID
   static async deleteTransaction(req: Request, res: Response) {
     const transactionId = req.params.id;
     try {
@@ -310,31 +293,35 @@ export class TransactionController {
   static async bulkInsertTransactions(req: Request, res: Response) {
     try {
       const { transactions } = req.body;
-      
+
       if (!Array.isArray(transactions) || transactions.length === 0) {
         return res.status(400).json({ message: "No transactions provided" });
       }
 
-      const validTransactions = transactions.map((transaction: any) => {
-        // Skip invalid entries without title or date
-        if (!transaction.title || !transaction.date) {
-          return null;
-        }
+      const validTransactions = transactions
+        .map((transaction: any) => {
+          if (!transaction.title || !transaction.date) {
+            return null;
+          }
 
-        // Handle null amount case by setting it to 0 if null
-        const amount = transaction.amount !== null ? transaction.amount : 0;
+          const amount = transaction.amount !== null ? transaction.amount : 0;
 
-        return {
-          ...transaction,
-          amount, // Ensure amount is not null
-        };
-      }).filter((transaction) => transaction !== null);
+          return {
+            ...transaction,
+            amount,
+          };
+        })
+        .filter((transaction) => transaction !== null);
 
       if (validTransactions.length === 0) {
-        return res.status(400).json({ message: "No valid transactions found." });
+        return res
+          .status(400)
+          .json({ message: "No valid transactions found." });
       }
 
-      const createdTransactions = await Transaction.bulkCreate(validTransactions);
+      const createdTransactions = await Transaction.bulkCreate(
+        validTransactions
+      );
       return res.status(201).json({
         message: "Transactions inserted successfully",
         data: createdTransactions,

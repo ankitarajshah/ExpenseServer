@@ -3,7 +3,7 @@ module.exports = {
     await queryInterface.addColumn("Accounts", "accNumber", {
       type: Sequelize.DataTypes.STRING,
       allowNull: false,
-      unique: true, // Ensure uniqueness
+      unique: true, 
     });
   },
 

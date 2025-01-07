@@ -17,7 +17,9 @@ export class CategoryController {
       res.status(200).json(categories);
     } catch (error) {
       console.error("Error fetching categories:", error);
-      res.status(500).json({ message: "Failed to fetch categories due to a server error." });
+      res
+        .status(500)
+        .json({ message: "Failed to fetch categories due to a server error." });
     }
   }
 
@@ -63,7 +65,6 @@ export class CategoryController {
     try {
       const { name, parentId } = req.body;
 
-      // Validate required fields
       if (!name || typeof name !== "string") {
         return res
           .status(400)
@@ -75,7 +76,7 @@ export class CategoryController {
           .status(400)
           .json({ message: "Parent ID must be a valid UUID string." });
       }
-      // Check if parentId exists if provided
+
       await validateParentCategory(parentId);
 
       const category = await CategoryService.createCategory({ name, parentId });
@@ -106,19 +107,15 @@ export class CategoryController {
   
       return categories;
     } catch (error) {
-      throw new Error(
-        `Error fetching categories by parent ID:`
-      );
+      throw new Error(`Error fetching categories by parent ID:`);
     }
   }
-  
 
   static async updateCategory(req: Request, res: Response) {
     try {
       const { id } = req.params;
       const { name, parentId } = req.body;
 
-      // Validate ID and required fields
       if (!id) {
         return res.status(400).json({ message: "Category ID is required." });
       }
@@ -134,7 +131,7 @@ export class CategoryController {
           .status(400)
           .json({ message: "Parent ID must be a valid UUID string." });
       }
-      // Check if parentId exists if provided
+
       await validateParentCategory(parentId);
       const updatedCategory = await CategoryService.updateCategory(id, {
         name,
@@ -162,13 +159,11 @@ export class CategoryController {
         return res.status(400).json({ message: "Category ID is required." });
       }
 
-      // Check if the category exists before checking for subcategories
       const category = await CategoryService.getCategoryById(id);
       if (!category) {
         return res.status(404).json({ message: "Category not found." });
       }
 
-      // Check if category has any subcategories before deleting
       const categoryWithSubcategories = await CategoryService.getCategoryById(
         id,
         true
@@ -182,13 +177,6 @@ export class CategoryController {
           message: "Category has subcategories and cannot be deleted.",
         });
       }
-
-      //  const result = await CategoryService.deleteCategory(id);
-
-      //  if (result === 0) {
-      //   return res.status(404).json({ message: "Category not found." });
-      // }
-
       res.status(200).json({ message: "Category deleted successfully." });
     } catch (error) {
       console.error("Error deleting category:", error);

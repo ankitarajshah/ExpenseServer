@@ -1,8 +1,6 @@
-// controllers/tagController.ts
 import { Request, Response } from "express";
 import TagService from "../services/tagService";
 class TagController {
-  // Create a new tag
   static async createTag(req: Request, res: Response) {
     console.log("tagDatatagDatatagData");
     try {
@@ -15,7 +13,6 @@ class TagController {
     }
   }
 
-  // Get all tags
   static async getTags(req: Request, res: Response) {
     try {
       const tags = await TagService.getAllTags();
@@ -25,7 +22,6 @@ class TagController {
     }
   }
 
-  // Get tag by ID
   static async getTagById(req: Request, res: Response) {
     try {
       const tagId = req.params.id;
@@ -39,7 +35,6 @@ class TagController {
     }
   }
 
-  // Update a tag by ID
   static async updateTag(req: Request, res: Response) {
     try {
       const tagId = req.params.id;
@@ -54,7 +49,6 @@ class TagController {
     }
   }
 
-  // Delete a tag by ID
   static async deleteTag(req: Request, res: Response) {
     try {
       const tagId = req.params.id;
@@ -62,7 +56,7 @@ class TagController {
       if (!deletedTag) {
         return res.status(404).json({ message: "Tag not found" });
       }
-      res.status(204).send(); // No content for successful delete
+      res.status(204).send(); 
     } catch (error) {
       res.status(500).json({ message: (error as Error).message });
     }

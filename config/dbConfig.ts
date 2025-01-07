@@ -1,7 +1,7 @@
 import dotenv from "dotenv";
 import { Dialect } from "sequelize";
 
-dotenv.config(); // Load environment variables
+dotenv.config();
 
 type Environment = "development" | "test" | "production";
 const environment: Environment =

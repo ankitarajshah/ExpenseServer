@@ -7,7 +7,6 @@ export class AccountController {
   static async getAllAccount(req: Request, res: Response) {
     try {
       const accounts = await AccountService.getAllAccounts();
-      // console.log(accounts, "accounts");
       res.status(200).json(accounts);
     } catch (error: unknown) {
       if (error instanceof Error) {
@@ -41,7 +40,7 @@ export class AccountController {
     try {
       const result = await AccountService.deleteAccount(id);
       if (result) {
-        res.status(204).send(); // No content to send
+        res.status(204).send(); 
       } else {
         res.status(404).json({ message: "Account not found." });
       }

@@ -1,40 +1,34 @@
 // Person.ts
 import { Model, DataTypes, Optional } from "sequelize";
-import sequelize from "../config/sequelize"; // Adjust the path based on your project structure
+import sequelize from "../config/sequelize";
 
-// Define attributes for the Person model
 interface PersonAttributes {
-  id: string; // UUID
-  name: string; // Name of the person
-  createdAt?: Date; // Optional, auto-generated
-  updatedAt?: Date; // Optional, auto-generated
+  id: string;
+  name: string;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
-// Define the creation attributes
 interface PersonCreationAttributes
   extends Optional<PersonAttributes, "id" | "createdAt" | "updatedAt"> {}
 
-// Define the Person model
 export class Person
   extends Model<PersonAttributes, PersonCreationAttributes>
   implements PersonAttributes
 {
-  public id!: string; // UUID
-  public name!: string; // Name of the person
-  public readonly createdAt!: Date; // Automatically set by Sequelize
-  public readonly updatedAt!: Date; // Automatically set by Sequelize
+  public id!: string;
+  public name!: string;
+  public readonly createdAt!: Date;
+  public readonly updatedAt!: Date;
 
-  // Associations
   static associate(models: any) {
-    // Association with Transaction model
     Person.hasMany(models.Transaction, {
       foreignKey: "personId",
-      as: "transactions", // Alias for accessing transactions
+      as: "transactions",
     });
   }
 }
 
-// Initialize the Person model
 export const initPersonModel = (sequelizeInstance: any) => {
   Person.init(
     {
@@ -50,10 +44,10 @@ export const initPersonModel = (sequelizeInstance: any) => {
       },
     },
     {
-      sequelize: sequelizeInstance, // Pass the `sequelize` instance
+      sequelize: sequelizeInstance,
       modelName: "Person",
-      tableName: "Person", // Ensure this matches your migration/model name
-      timestamps: true, // Automatically adds createdAt and updatedAt fields
+      tableName: "Person",
+      timestamps: true,
     }
   );
 };
