@@ -306,4 +306,44 @@ export class TransactionController {
         .json({ success: false, message: "Error deleting transaction" });
     }
   }
+
+  static async bulkInsertTransactions(req: Request, res: Response) {
+    try {
+      const { transactions } = req.body;
+      
+      if (!Array.isArray(transactions) || transactions.length === 0) {
+        return res.status(400).json({ message: "No transactions provided" });
+      }
+
+      const validTransactions = transactions.map((transaction: any) => {
+        // Skip invalid entries without title or date
+        if (!transaction.title || !transaction.date) {
+          return null;
+        }
+
+        // Handle null amount case by setting it to 0 if null
+        const amount = transaction.amount !== null ? transaction.amount : 0;
+
+        return {
+          ...transaction,
+          amount, // Ensure amount is not null
+        };
+      }).filter((transaction) => transaction !== null);
+
+      if (validTransactions.length === 0) {
+        return res.status(400).json({ message: "No valid transactions found." });
+      }
+
+      const createdTransactions = await Transaction.bulkCreate(validTransactions);
+      return res.status(201).json({
+        message: "Transactions inserted successfully",
+        data: createdTransactions,
+      });
+    } catch (error) {
+      console.error("Bulk insert error:", error);
+      return res.status(500).json({
+        message: "Failed to insert transactions.",
+      });
+    }
+  }
 }

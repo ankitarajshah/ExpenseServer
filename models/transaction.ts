@@ -8,7 +8,7 @@ import { Tag } from "./tag";
 interface TransactionAttributes {
   id: string;
   title: string;
-  amount: number | null;
+  amount?: number | null;
   date: Date;
   transactionType: string | null;
   status: "completed" | "pending" | "later";
@@ -35,7 +35,7 @@ class Transaction
 {
   public id!: string;
   public title!: string;
-  public amount!: number | null;
+  public amount?: number | null;
   public date!: Date;
   public transactionType!: string | null;
   public status!: "completed" | "pending" | "later";
