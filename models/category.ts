@@ -1,21 +1,19 @@
 import { Model, DataTypes, Optional } from "sequelize";
 import sequelize from "../config/sequelize";
-
-// Define attributes for the Category model
 interface CategoryAttributes {
-  id: string; // UUID
-  name: string; // Category name
-  parentId?: string; // UUID for self-referencing
-  level: number; // Level of the category
-  createdAt?: Date; // Optional, auto-generated
-  updatedAt?: Date; // Optional, auto-generated
+  id: string; 
+  name: string; 
+  parentId?: string;
+  level: number; 
+  createdAt?: Date; 
+  updatedAt?: Date; 
 }
 
-// Define the creation attributes
+
 interface CategoryCreationAttributes
   extends Optional<CategoryAttributes, "id" | "createdAt" | "updatedAt"> {}
 
-// Define the Category model
+
 class Category
   extends Model<CategoryAttributes, CategoryCreationAttributes>
   implements CategoryAttributes

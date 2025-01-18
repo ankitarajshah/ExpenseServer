@@ -19,7 +19,6 @@ interface TransactionAttributes {
   updatedAt?: Date;
 }
 
-
 interface TransactionCreationAttributes
   extends Optional<TransactionAttributes, "id" | "createdAt" | "updatedAt"> {
   title: string;
@@ -27,7 +26,6 @@ interface TransactionCreationAttributes
   amount: number | null;
   tags?: string[];
 }
-
 
 class Transaction
   extends Model<TransactionAttributes, TransactionCreationAttributes>
@@ -44,7 +42,6 @@ class Transaction
   public personId?: string;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
-
 
   static associate(models: any) {
     Transaction.belongsTo(Category, {
@@ -65,7 +62,6 @@ class Transaction
       foreignKey: "transactionId",
     });
   }
-
 
   static validateCreation(values: any) {
     if (!values.title) {

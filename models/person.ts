@@ -1,4 +1,4 @@
-// Person.ts
+
 import { Model, DataTypes, Optional } from "sequelize";
 import sequelize from "../config/sequelize";
 

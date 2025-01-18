@@ -4,7 +4,7 @@ import { TransactionTag } from "../models/transactiontag";
 import { Account } from "../models";
 import { Tag } from "../models";
 import { Person } from "../models";
-
+import { Op } from "sequelize";
 interface UpdateTransactionData {
   title: string;
   date: string;
@@ -21,6 +21,7 @@ interface GetTransactionsParams {
   page: number;
   size: number;
   status?: string;
+  query?: string | undefined;
 }
 export class TransactionService {
   static async createTransaction(transactionData: {
@@ -48,8 +49,6 @@ export class TransactionService {
 
     const transactionDate = typeof date === "string" ? new Date(date) : date;
     const accountIdString = Array.isArray(accountId) ? accountId[0] : accountId;
-
-
 
     const newTransaction = await Transaction.create({
       title,
@@ -95,6 +94,7 @@ export class TransactionService {
       throw new Error("Failed to fetch transactions");
     }
   }
+
   static async getTransactionById(transactionId: string) {
     try {
       const transaction = await Transaction.findByPk(transactionId, {
@@ -139,7 +139,7 @@ export class TransactionService {
         if (!category) {
           throw new Error(`Category with ID ${categoryId} not found`);
         }
-    
+
         updateData.categoryId = categoryId;
       }
       const personId =
@@ -161,13 +161,12 @@ export class TransactionService {
       if (updateData.status === "later") {
         updatedData.status = "later";
       }
-    
+
       const [updatedCount] = await Transaction.update(updatedData, {
         where: { id: transactionId },
       });
 
       if (updateData.tags) {
-      
         const tagData = updateData.tags.map((item: any) => {
           const isExistingTag =
             item.value?.includes("-") || item.id?.includes("-");
@@ -176,12 +175,10 @@ export class TransactionService {
             name: !isExistingTag ? item.label : undefined,
           };
         });
-      
+
         await TransactionService.upsertTransactionTag(transactionId, tagData);
- 
       }
 
-     
       return updatedCount;
     } catch (error) {
       console.error(

@@ -2,7 +2,8 @@ import { Request, Response } from "express";
 import { TransactionService } from "../services/transactionService";
 import { CategoryService } from "../services/categoryService";
 import { PersonService } from "../services/personService";
-import { Transaction } from "../models";
+import { Category, Transaction } from "../models";
+import { Op, Sequelize } from "sequelize";
 interface CreateTransactionData {
   title: string;
   date: string;
@@ -26,7 +27,11 @@ interface UpdateTransactionData {
   accountId: string;
   status: "completed" | "pending" | "later";
 }
-
+interface Filter {
+  field: string;
+  operator: string;
+  value: string | number;
+}
 export class TransactionController {
   static async createTransaction(req: Request, res: Response) {
     const {
@@ -40,7 +45,6 @@ export class TransactionController {
       personId,
       tags,
     }: CreateTransactionData = req.body;
-
 
     try {
       if (!title || !date) {
@@ -203,7 +207,6 @@ export class TransactionController {
           categoryId
         );
         if (!categoryExists) {
-         
           return res
             .status(400)
             .json({ success: false, message: "Category not found" });
@@ -211,13 +214,11 @@ export class TransactionController {
         updatedTransactionData.categoryId = categoryId;
       }
 
-
       const updateResult = await TransactionService.updateTransaction(
         transactionId,
         updatedTransactionData
       );
       if (updateResult === 0) {
-      
         return res
           .status(400)
           .json({ success: false, message: "Failed to update transaction" });
@@ -226,7 +227,7 @@ export class TransactionController {
         tags: { label: string; value: string; id?: string }[]
       ) {
         return tags.map((tag) => {
-               if (tag.value) {
+          if (tag.value) {
             return { id: tag.value };
           } else {
             return { title: tag.label };
@@ -235,12 +236,10 @@ export class TransactionController {
       }
 
       if (tags) {
-   
         const tagData = processTags(tags);
-       
+
         try {
           await TransactionService.upsertTransactionTag(transactionId, tagData);
-          console.log("Tags upserted successfully");
         } catch (error) {
           console.error("Error updating transaction:", error);
           return res
@@ -252,7 +251,6 @@ export class TransactionController {
       const updatedTransaction = await TransactionService.getTransactionById(
         transactionId
       );
-      console.log("Updated transaction:", updatedTransaction);
 
       return res
         .status(200)
@@ -327,6 +325,83 @@ export class TransactionController {
       console.error("Bulk insert error:", error);
       return res.status(500).json({
         message: "Failed to insert transactions.",
+      });
+    }
+  }
+
+  static async getSearchTransactions(req: Request, res: Response) {
+    try {
+      const { query, page = 1, limit = 10, status } = req.body;
+
+      const pageNumber = Math.max(parseInt(page), 1);
+      const pageLimit = Math.max(parseInt(limit), 1);
+
+      const filters: any = {};
+
+      if (status) {
+        filters.status = status;
+      }
+
+      if (query) {
+        const conditions = query
+          .split(" AND ")
+          .map((condition: string) => {
+            const regex = /(\w+\.\w+)\s*(LIKE|<=|>=|=)\s*'?([^']+)'?/;
+            const match = condition.match(regex);
+
+            if (match) {
+              const field = match[1];
+              const operator = match[2];
+              const value = match[3];
+
+              if (field === "transaction.title" && operator === "LIKE") {
+                return { title: { [Op.like]: `%${value}%` } };
+              } else if (field === "category.name" && operator === "LIKE") {
+                return { "$category.name$": { [Op.like]: `%${value}%` } };
+              } else if (field === "transaction.amount" && operator === "=") {
+                return { amount: { [Op.eq]: parseFloat(value) } };
+              } else if (field === "transaction.amount" && operator === "<=") {
+                return { amount: { [Op.lte]: parseFloat(value) } };
+              } else if (field === "transaction.amount" && operator === ">=") {
+                return { amount: { [Op.gte]: parseFloat(value) } };
+              }
+            }
+          })
+          .filter(Boolean);
+
+        if (conditions.length === 0) {
+          return res.status(400).json({ message: "Invalid query format." });
+        }
+
+        filters[Op.and] = conditions;
+      }
+
+      const { count, rows } = await Transaction.findAndCountAll({
+        where: filters,
+        limit: pageLimit,
+        offset: (pageNumber - 1) * pageLimit,
+        include: [
+          {
+            model: Category,
+            as: "category",
+            attributes: ["name"],
+          },
+        ],
+      });
+
+      const totalPages = Math.ceil(count / pageLimit);
+
+      return res.status(200).json({
+        success: true,
+        data: rows,
+        totalItems: count,
+        totalPages,
+        currentPage: pageNumber,
+      });
+    } catch (error) {
+      console.error("Error in getSearchTransactions:", error);
+      return res.status(500).json({
+        message: "Failed to fetch transactions due to an internal error.",
       });
     }
   }
