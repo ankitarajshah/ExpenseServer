@@ -9,7 +9,6 @@ interface CategoryAttributes {
   updatedAt?: Date; 
 }
 
-
 interface CategoryCreationAttributes
   extends Optional<CategoryAttributes, "id" | "createdAt" | "updatedAt"> {}
 
