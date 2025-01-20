@@ -1,11 +1,9 @@
 import { Model, DataTypes, Optional } from "sequelize";
 import sequelize from "../config/sequelize";
-
-
 interface CategoryAttributes {
-  id: string;
+  id: string; 
   name: string; 
-  parentId?: string; 
+  parentId?: string;
   level: number; 
   createdAt?: Date; 
   updatedAt?: Date; 

@@ -4,7 +4,6 @@ const router = Router();
 
 import { CategoryController } from "../controllers/categoryController";
 
-
 router.get("/hierarchy", CategoryController.getHierarchy);
 
 router.get("/", CategoryController.getAllCategories);

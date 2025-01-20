@@ -51,7 +51,6 @@ class TagService {
     try {
       const tag = await Tag.findOne({ where: { id: tagId } });
       if (tag) {
-        console.log(`Fetched tag: ${tag.id}`);
       } else {
         console.warn(`Tag with ID ${tagId} not found.`);
       }
@@ -69,7 +68,6 @@ class TagService {
       );
     }
   }
-
 
   static async updateTag(
     tagId: string,
@@ -106,7 +104,6 @@ class TagService {
         where: { id: tagId },
       });
       if (deleted > 0) {
-        console.log(`Tag deleted successfully: ${tagId}`);
         return true;
       }
       console.warn(`Tag with ID ${tagId} not found for deletion.`);
