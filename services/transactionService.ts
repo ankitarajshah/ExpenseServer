@@ -21,7 +21,7 @@ interface GetTransactionsParams {
   page: number;
   size: number;
   status?: string;
-  query?: string | undefined;
+  query?: string;
 }
 export class TransactionService {
   static async createTransaction(transactionData: {
@@ -66,33 +66,80 @@ export class TransactionService {
   }
 
   static async getTransactions({
-    order = ["date", "DESC"],
+    query,
     page,
     size,
     status,
-  }: GetTransactionsParams) {
-    try {
-      const filters: any = {};
-      if (status) filters.status = status;
-      const offset = (page - 1) * size;
+    order,
+  }: {
+    query?: string;
+    page: number;
+    size: number;
+    status?: string;
+    order: [string, "ASC" | "DESC"];
+  }) {
+    const filters: any = {};
 
-      const transcount = await Transaction.findAndCountAll({
-        where: filters,
-        limit: size,
-        offset,
-        order: [order],
-      });
-
-      return {
-        transactions: transcount.rows,
-        totalItems: transcount.count,
-        totalPages: Math.ceil(transcount.count / size),
-        currentPage: page,
-      };
-    } catch (error) {
-      console.error("Error fetching transactions:", error);
-      throw new Error("Failed to fetch transactions");
+    if (status) {
+      filters.status = status;
     }
+
+    if (query) {
+      const conditions = query
+        .split(" AND ")
+        .map((condition: string) => {
+          const regex = /(\w+\.\w+)\s*(LIKE|<=|>=|=)\s*'?([^']+)'?/;
+          const match = condition.match(regex);
+
+          if (match) {
+            const field = match[1];
+            const operator = match[2];
+            const value = match[3];
+
+            if (field === "transaction.title" && operator === "LIKE") {
+              return { title: { [Op.like]: `%${value}%` } };
+            } else if (field === "category.name" && operator === "LIKE") {
+              return { "$category.name$": { [Op.like]: `%${value}%` } };
+            } else if (field === "transaction.amount" && operator === "=") {
+              return { amount: { [Op.eq]: parseFloat(value) } };
+            } else if (field === "transaction.amount" && operator === "<=") {
+              return { amount: { [Op.lte]: parseFloat(value) } };
+            } else if (field === "transaction.amount" && operator === ">=") {
+              return { amount: { [Op.gte]: parseFloat(value) } };
+            }
+          }
+        })
+        .filter(Boolean);
+
+      if (conditions.length > 0) {
+        filters[Op.and] = conditions;
+      } else {
+        throw new Error("Invalid query format");
+      }
+    }
+
+    const offset = (page - 1) * size;
+
+    const { count, rows } = await Transaction.findAndCountAll({
+      where: filters,
+      limit: size,
+      offset,
+      order: [order],
+      include: [
+        {
+          model: Category,
+          as: "category",
+          attributes: ["name"],
+        },
+      ],
+    });
+
+    return {
+      transactions: rows,
+      totalItems: count,
+      totalPages: Math.ceil(count / size),
+      currentPage: page,
+    };
   }
 
   static async getTransactionById(transactionId: string) {

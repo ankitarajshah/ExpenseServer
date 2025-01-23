@@ -30,7 +30,6 @@
     "sequelize": "^6.37.3",
     "sequelize-cli": "^6.6.2",
     "sequelize-typescript": "^2.1.6",
-    "ts-node": "^10.9.2",
     "typescript": "^5.6.2",
     "uuid": "^10.0.0"
   },
@@ -38,6 +37,7 @@
     "@types/cors": "^2.8.17",
     "@types/sequelize": "^4.28.20",
     "@types/uuid": "^10.0.0",
-    "nodemon": "^3.1.9"
+    "nodemon": "^3.1.9",
+    "ts-node": "^10.9.2"
   }
 }
