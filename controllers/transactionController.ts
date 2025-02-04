@@ -94,7 +94,6 @@ export class TransactionController {
         .json({ success: false, message: "Error creating transaction" });
     }
   }
-
   static async getTransactions(req: Request, res: Response) {
     try {
       const order = (req.query.order as [string, "ASC" | "DESC"]) || [
@@ -103,7 +102,6 @@ export class TransactionController {
       ];
       const pageAsNumber = Number.parseInt(req.query.page as string);
       const sizeAsNumber = Number.parseInt(req.query.size as string);
-      const status = req.query.status as string | undefined;
       const query = req.query.query as string | undefined;
 
       const page =
@@ -111,20 +109,16 @@ export class TransactionController {
       const size =
         !Number.isNaN(sizeAsNumber) && sizeAsNumber > 0 ? sizeAsNumber : 3;
 
-      const { transactions, totalItems, totalPages, currentPage } =
-        await TransactionService.getTransactions({
-          order,
-          page,
-          size,
-          status,
-          query,
-        });
+      const result = await TransactionService.getTransactions({
+        order,
+        page,
+        size,
+        query,
+      });
+
       return res.status(200).json({
         success: true,
-        transactions,
-        totalItems,
-        totalPages,
-        currentPage: page,
+        result, // Result will contain transactions for each status
       });
     } catch (error) {
       console.error("Error retrieving transactions:", error);
@@ -133,6 +127,45 @@ export class TransactionController {
         .json({ success: false, message: "Error retrieving transactions" });
     }
   }
+
+  // static async getTransactions(req: Request, res: Response) {
+  //   try {
+  //     const order = (req.query.order as [string, "ASC" | "DESC"]) || [
+  //       "date",
+  //       "DESC",
+  //     ];
+  //     const pageAsNumber = Number.parseInt(req.query.page as string);
+  //     const sizeAsNumber = Number.parseInt(req.query.size as string);
+  //     const status = req.query.status as string | undefined;
+  //     const query = req.query.query as string | undefined;
+
+  //     const page =
+  //       !Number.isNaN(pageAsNumber) && pageAsNumber > 0 ? pageAsNumber : 1;
+  //     const size =
+  //       !Number.isNaN(sizeAsNumber) && sizeAsNumber > 0 ? sizeAsNumber : 3;
+
+  //     const { transactions, totalItems, totalPages, currentPage } =
+  //       await TransactionService.getTransactions({
+  //         order,
+  //         page,
+  //         size,
+  //         status,
+  //         query,
+  //       });
+  //     return res.status(200).json({
+  //       success: true,
+  //       transactions,
+  //       totalItems,
+  //       totalPages,
+  //       currentPage: page,
+  //     });
+  //   } catch (error) {
+  //     console.error("Error retrieving transactions:", error);
+  //     return res
+  //       .status(500)
+  //       .json({ success: false, message: "Error retrieving transactions" });
+  //   }
+  // }
 
   static async getTransactionById(req: Request, res: Response) {
     const transactionId = req.params.id;
