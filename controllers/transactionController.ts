@@ -107,7 +107,7 @@ export class TransactionController {
       const page =
         !Number.isNaN(pageAsNumber) && pageAsNumber > 0 ? pageAsNumber : 1;
       const size =
-        !Number.isNaN(sizeAsNumber) && sizeAsNumber > 0 ? sizeAsNumber : 3;
+        !Number.isNaN(sizeAsNumber) && sizeAsNumber > 0 ? sizeAsNumber : 10;
 
       const result = await TransactionService.getTransactions({
         order,

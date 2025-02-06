@@ -163,6 +163,16 @@ export class TransactionService {
                 },
               ],
             },
+            {
+              model: Account,
+              as: "account", // Assuming the association is named "account"
+              attributes: ["id", "name"], // Fetching the account name
+            },
+            {
+              model: Person,
+              as: "person", // Assuming the association is named "person"
+              attributes: ["id", "name"], // Fetching the person name
+            },
           ],
         });
 
