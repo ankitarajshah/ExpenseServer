@@ -118,7 +118,7 @@ export class TransactionController {
 
       return res.status(200).json({
         success: true,
-        result, // Result will contain transactions for each status
+        result,
       });
     } catch (error) {
       console.error("Error retrieving transactions:", error);
@@ -127,45 +127,6 @@ export class TransactionController {
         .json({ success: false, message: "Error retrieving transactions" });
     }
   }
-
-  // static async getTransactions(req: Request, res: Response) {
-  //   try {
-  //     const order = (req.query.order as [string, "ASC" | "DESC"]) || [
-  //       "date",
-  //       "DESC",
-  //     ];
-  //     const pageAsNumber = Number.parseInt(req.query.page as string);
-  //     const sizeAsNumber = Number.parseInt(req.query.size as string);
-  //     const status = req.query.status as string | undefined;
-  //     const query = req.query.query as string | undefined;
-
-  //     const page =
-  //       !Number.isNaN(pageAsNumber) && pageAsNumber > 0 ? pageAsNumber : 1;
-  //     const size =
-  //       !Number.isNaN(sizeAsNumber) && sizeAsNumber > 0 ? sizeAsNumber : 3;
-
-  //     const { transactions, totalItems, totalPages, currentPage } =
-  //       await TransactionService.getTransactions({
-  //         order,
-  //         page,
-  //         size,
-  //         status,
-  //         query,
-  //       });
-  //     return res.status(200).json({
-  //       success: true,
-  //       transactions,
-  //       totalItems,
-  //       totalPages,
-  //       currentPage: page,
-  //     });
-  //   } catch (error) {
-  //     console.error("Error retrieving transactions:", error);
-  //     return res
-  //       .status(500)
-  //       .json({ success: false, message: "Error retrieving transactions" });
-  //   }
-  // }
 
   static async getTransactionById(req: Request, res: Response) {
     const transactionId = req.params.id;
@@ -360,81 +321,4 @@ export class TransactionController {
       });
     }
   }
-
-  // static async getSearchTransactions(req: Request, res: Response) {
-  //   try {
-  //     const { query, page = 1, limit = 10, status } = req.body;
-
-  //     const pageNumber = Math.max(parseInt(page), 1);
-  //     const pageLimit = Math.max(parseInt(limit), 1);
-
-  //     const filters: any = {};
-
-  //     if (status) {
-  //       filters.status = status;
-  //     }
-
-  //     if (query) {
-  //       const conditions = query
-  //         .split(" AND ")
-  //         .map((condition: string) => {
-  //           const regex = /(\w+\.\w+)\s*(LIKE|<=|>=|=)\s*'?([^']+)'?/;
-  //           const match = condition.match(regex);
-
-  //           if (match) {
-  //             const field = match[1];
-  //             const operator = match[2];
-  //             const value = match[3];
-
-  //             if (field === "transaction.title" && operator === "LIKE") {
-  //               return { title: { [Op.like]: `%${value}%` } };
-  //             } else if (field === "category.name" && operator === "LIKE") {
-  //               return { "$category.name$": { [Op.like]: `%${value}%` } };
-  //             } else if (field === "transaction.amount" && operator === "=") {
-  //               return { amount: { [Op.eq]: parseFloat(value) } };
-  //             } else if (field === "transaction.amount" && operator === "<=") {
-  //               return { amount: { [Op.lte]: parseFloat(value) } };
-  //             } else if (field === "transaction.amount" && operator === ">=") {
-  //               return { amount: { [Op.gte]: parseFloat(value) } };
-  //             }
-  //           }
-  //         })
-  //         .filter(Boolean);
-
-  //       if (conditions.length === 0) {
-  //         return res.status(400).json({ message: "Invalid query format." });
-  //       }
-
-  //       filters[Op.and] = conditions;
-  //     }
-
-  //     const { count, rows } = await Transaction.findAndCountAll({
-  //       where: filters,
-  //       limit: pageLimit,
-  //       offset: (pageNumber - 1) * pageLimit,
-  //       include: [
-  //         {
-  //           model: Category,
-  //           as: "category",
-  //           attributes: ["name"],
-  //         },
-  //       ],
-  //     });
-
-  //     const totalPages = Math.ceil(count / pageLimit);
-
-  //     return res.status(200).json({
-  //       success: true,
-  //       data: rows,
-  //       totalItems: count,
-  //       totalPages,
-  //       currentPage: pageNumber,
-  //     });
-  //   } catch (error) {
-  //     console.error("Error in getSearchTransactions:", error);
-  //     return res.status(500).json({
-  //       message: "Failed to fetch transactions due to an internal error.",
-  //     });
-  //   }
-  // }
 }

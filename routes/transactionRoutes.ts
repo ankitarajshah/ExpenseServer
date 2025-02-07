@@ -10,6 +10,6 @@ router.get("/:id", TransactionController.getTransactionById);
 router.put("/:id", TransactionController.updateTransaction);
 router.delete("/:id", TransactionController.deleteTransaction);
 router.post("/bulk", TransactionController.bulkInsertTransactions);
-// router.post("/search", TransactionController.getSearchTransactions);
+
 
 export default router;
