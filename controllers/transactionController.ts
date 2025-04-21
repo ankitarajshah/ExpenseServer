@@ -103,7 +103,7 @@ export class TransactionController {
       const pageAsNumber = Number.parseInt(req.query.page as string);
       const sizeAsNumber = Number.parseInt(req.query.size as string);
       const query = req.query.query as string | undefined;
-
+      const status = req.query.status as string | undefined;
       const page =
         !Number.isNaN(pageAsNumber) && pageAsNumber > 0 ? pageAsNumber : 1;
       const size =
@@ -114,6 +114,7 @@ export class TransactionController {
         page,
         size,
         query,
+        status
       });
 
       return res.status(200).json({

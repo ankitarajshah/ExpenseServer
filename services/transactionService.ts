@@ -64,6 +64,351 @@ export class TransactionService {
 
     return newTransaction;
   }
+  // static async getTransactions({
+  //   query,
+  //   page,
+  //   size,
+  //   status,
+  //   order,
+  // }: {
+  //   query?: string;
+  //   page: number;
+  //   size: number;
+  //   status?: string;
+  //   order: [string, "ASC" | "DESC"];
+  // }) {
+  //   const filters: any = {};
+
+  //   if (status) {
+  //     filters.status = status;
+  //   }
+  //   console.log({ status });
+  //   if (query) {
+  //     const conditions = query
+  //       .split(" AND ")
+  //       .map((condition: string) => {
+  //         const regex = /(\w+\.\w+)\s*(LIKE|<=|>=|=)\s*'?([^']+)'?/;
+  //         const match = condition.match(regex);
+
+  //         if (match) {
+  //           const field = match[1];
+  //           const operator = match[2];
+  //           const value = match[3];
+
+  //           if (field === "transaction.title" && operator === "LIKE") {
+  //             return { title: { [Op.like]: `%${value}%` } };
+  //           } else if (field === "category.id" && operator === "=") {
+  //             return { "$category.id$": { [Op.eq]: value } };
+  //           } else if (field === "category.parentId" && operator === "=") {
+  //             return { "$category.parentId$": { [Op.eq]: value } };
+  //           } else if (field === "transaction.amount") {
+  //             if (operator === "=")
+  //               return { amount: { [Op.eq]: parseFloat(value) } };
+  //             if (operator === "<=")
+  //               return { amount: { [Op.lte]: parseFloat(value) } };
+  //             if (operator === ">=")
+  //               return { amount: { [Op.gte]: parseFloat(value) } };
+  //           }
+  //         }
+  //       })
+  //       .filter(Boolean);
+
+  //     if (conditions.length > 0) {
+  //       filters[Op.and] = conditions;
+  //     } else {
+  //       console.warn("Invalid query format, returning empty results.");
+  //       return { pending: [], completed: [], later: [] };
+  //     }
+  //   }
+
+  //   const offset = (page - 1) * size;
+
+  //   const statusesToFetch = status
+  //     ? [status]
+  //     : ["pending", "completed", "later"];
+  //   const statusResults: { [key: string]: any } = {};
+
+  //   await Promise.all(
+  //     statusesToFetch.map(async (statusItem) => {
+  //       const result = await Transaction.findAndCountAll({
+  //         where: { ...filters, status: statusItem },
+  //         limit: size,
+  //         offset,
+  //         order: [order],
+  //         include: [
+  //           {
+  //             model: Category,
+  //             as: "category",
+  //             attributes: ["id", "name", "parentId"],
+  //             include: [
+  //               { model: Category, as: "parent", attributes: ["id", "name"] },
+  //             ],
+  //           },
+  //           { model: Account, as: "account", attributes: ["id", "name"] },
+  //           { model: Person, as: "person", attributes: ["id", "name"] },
+  //         ],
+  //       });
+
+  //       statusResults[statusItem] = {
+  //         transactions: result.rows.map((transaction) =>
+  //           transaction.get({ plain: true })
+  //         ),
+  //         totalItems: result.count,
+  //         totalPages: Math.ceil(result.count / size),
+  //         currentPage: page,
+  //         limit: size,
+  //       };
+  //     })
+  //   );
+
+  //   return statusResults;
+  // }
+
+  // static async getTransactions({
+  //   query,
+  //   page,
+  //   size,
+  //   status,
+  //   order,
+  // }: {
+  //   query?: string;
+  //   page: number;
+  //   size: number;
+  //   status?: string;
+  //   order: [string, "ASC" | "DESC"];
+  // }) {
+  //   const filters: any = {};
+
+  //   if (query) {
+  //     const conditions = query
+  //       .split(" AND ")
+  //       .map((condition: string) => {
+  //         const regex = /(\w+\.\w+)\s*(LIKE|<=|>=|=)\s*'?([^']+)'?/;
+  //         const match = condition.match(regex);
+
+  //         if (match) {
+  //           const field = match[1];
+  //           const operator = match[2];
+  //           const value = match[3];
+
+  //           if (field === "transaction.title" && operator === "LIKE") {
+  //             return { title: { [Op.like]: `%${value}%` } };
+  //           } else if (field === "category.id" && operator === "=") {
+  //             return { "$category.id$": { [Op.eq]: value } };
+  //           } else if (field === "category.parentId" && operator === "=") {
+  //             return { "$category.parentId$": { [Op.eq]: value } };
+  //           } else if (field === "transaction.amount") {
+  //             if (operator === "=") return { amount: { [Op.eq]: parseFloat(value) } };
+  //             if (operator === "<=") return { amount: { [Op.lte]: parseFloat(value) } };
+  //             if (operator === ">=") return { amount: { [Op.gte]: parseFloat(value) } };
+  //           }
+  //         }
+  //       })
+  //       .filter(Boolean);
+
+  //     if (conditions.length > 0) {
+  //       filters[Op.and] = conditions;
+  //     } else {
+  //       console.warn("Invalid query format, returning empty results.");
+  //       return status === "all"
+  //         ? { transactions: [], totalItems: 0, totalPages: 0, currentPage: page, limit: size }
+  //         : { [status || "unknown"]: [] };
+  //     }
+  //   }
+
+  //   const offset = (page - 1) * size;
+
+  //   // Multiple status fetch if "all", else single
+  //   const isAll = !status || status === "all";
+  //   const statusesToFetch = isAll ? ["pending", "completed", "later"] : [status];
+
+  //   const results = await Promise.all(
+  //     statusesToFetch.map(async (statusItem) => {
+  //       const result = await Transaction.findAndCountAll({
+  //         where: { ...filters, status: statusItem },
+  //         limit: size,
+  //         offset,
+  //         order: [order],
+  //         include: [
+  //           {
+  //             model: Category,
+  //             as: "category",
+  //             attributes: ["id", "name", "parentId"],
+  //             include: [{ model: Category, as: "parent", attributes: ["id", "name"] }],
+  //           },
+  //           { model: Account, as: "account", attributes: ["id", "name"] },
+  //           { model: Person, as: "person", attributes: ["id", "name"] },
+  //         ],
+  //       });
+
+  //       return {
+  //         status: statusItem,
+  //         transactions: result.rows.map((transaction) => transaction.get({ plain: true })),
+  //         count: result.count,
+  //       };
+  //     })
+  //   );
+
+  //   if (isAll) {
+  //     // One unified query for all statuses
+  //     const result = await Transaction.findAndCountAll({
+  //       where: {
+  //         ...filters,
+  //         status: { [Op.in]: ["pending", "completed", "later"] },
+  //       },
+  //       limit: size,
+  //       offset,
+  //       order: [order],
+  //       include: [
+  //         {
+  //           model: Category,
+  //           as: "category",
+  //           attributes: ["id", "name", "parentId"],
+  //           include: [{ model: Category, as: "parent", attributes: ["id", "name"] }],
+  //         },
+  //         { model: Account, as: "account", attributes: ["id", "name"] },
+  //         { model: Person, as: "person", attributes: ["id", "name"] },
+  //       ],
+  //     });
+
+  //     return {
+  //       transactions: result.rows.map((transaction) => transaction.get({ plain: true })),
+  //       totalItems: result.count,
+  //       totalPages: Math.ceil(result.count / size),
+  //       currentPage: page,
+  //       limit: size,
+  //     };
+  //   }
+  //    else {
+  //     const only = results[0];
+  //     return {
+  //       [only.status]: {
+  //         transactions: only.transactions,
+  //         totalItems: only.count,
+  //         totalPages: Math.ceil(only.count / size),
+  //         currentPage: page,
+  //         limit: size,
+  //       },
+  //     };
+  //   }
+  // }
+  // static async getTransactions({
+  //   query,
+  //   page,
+  //   size,
+  //   status,
+  //   order,
+  // }: {
+  //   query?: string;
+  //   page: number;
+  //   size: number;
+  //   status?: string;
+  //   order: [string, "ASC" | "DESC"];
+  // }) {
+  //   const filters: any = {};
+
+  //   if (query) {
+  //     const conditions = query
+  //       .split(" AND ")
+  //       .map((condition: string) => {
+  //         const regex = /(\w+\.\w+)\s*(LIKE|<=|>=|=)\s*'?([^']+)'?/;
+  //         const match = condition.match(regex);
+
+  //         if (match) {
+  //           const field = match[1];
+  //           const operator = match[2];
+  //           const value = match[3];
+
+  //           if (field === "transaction.title" && operator === "LIKE") {
+  //             return { title: { [Op.like]: `%${value}%` } };
+  //           } else if (field === "category.id" && operator === "=") {
+  //             return { "$category.id$": { [Op.eq]: value } };
+  //           } else if (field === "category.parentId" && operator === "=") {
+  //             return { "$category.parentId$": { [Op.eq]: value } };
+  //           } else if (field === "transaction.amount") {
+  //             if (operator === "=")
+  //               return { amount: { [Op.eq]: parseFloat(value) } };
+  //             if (operator === "<=")
+  //               return { amount: { [Op.lte]: parseFloat(value) } };
+  //             if (operator === ">=")
+  //               return { amount: { [Op.gte]: parseFloat(value) } };
+  //           }
+  //         }
+  //       })
+  //       .filter(Boolean);
+
+  //     if (conditions.length > 0) {
+  //       filters[Op.and] = conditions;
+  //     } else {
+  //       console.warn("Invalid query format, returning empty results.");
+  //       return status === "all"
+  //         ? { transactions: [], totalItems: 0, totalPages: 0, currentPage: page, limit: size }
+  //         : { [status || "unknown"]: [] };
+  //     }
+  //   }
+
+  //   const offset = (page - 1) * size;
+  //   const isAll = !status || status === "all";
+
+  //   // ✅ Unified pagination for "all"
+  //   if (isAll) {
+  //     const result = await Transaction.findAndCountAll({
+  //       where: {
+  //         ...filters,
+  //         status: { [Op.in]: ["pending", "completed", "later"] },
+  //       },
+  //       limit: size,
+  //       offset,
+  //       order: [order],
+  //       include: [
+  //         {
+  //           model: Category,
+  //           as: "category",
+  //           attributes: ["id", "name", "parentId"],
+  //           include: [{ model: Category, as: "parent", attributes: ["id", "name"] }],
+  //         },
+  //         { model: Account, as: "account", attributes: ["id", "name"] },
+  //         { model: Person, as: "person", attributes: ["id", "name"] },
+  //       ],
+  //     });
+
+  //     return {
+  //       transactions: result.rows.map((transaction) => transaction.get({ plain: true })),
+  //       totalItems: result.count,
+  //       totalPages: Math.ceil(result.count / size),
+  //       currentPage: page,
+  //       limit: size,
+  //     };
+  //   }
+
+  //   // ✅ Paginated fetch for specific status tab
+  //   const result = await Transaction.findAndCountAll({
+  //     where: { ...filters, status },
+  //     limit: size,
+  //     offset,
+  //     order: [order],
+  //     include: [
+  //       {
+  //         model: Category,
+  //         as: "category",
+  //         attributes: ["id", "name", "parentId"],
+  //         include: [{ model: Category, as: "parent", attributes: ["id", "name"] }],
+  //       },
+  //       { model: Account, as: "account", attributes: ["id", "name"] },
+  //       { model: Person, as: "person", attributes: ["id", "name"] },
+  //     ],
+  //   });
+
+  //   return {
+  //     [status]: {
+  //       transactions: result.rows.map((transaction) => transaction.get({ plain: true })),
+  //       totalItems: result.count,
+  //       totalPages: Math.ceil(result.count / size),
+  //       currentPage: page,
+  //       limit: size,
+  //     },
+  //   };
+  // }
   static async getTransactions({
     query,
     page,
@@ -79,17 +424,15 @@ export class TransactionService {
   }) {
     const filters: any = {};
 
-    if (status) {
-      filters.status = status;
-    }
-
     if (query) {
       const conditions = query
         .split(" AND ")
         .map((condition: string) => {
           const regex = /(\w+\.\w+)\s*(LIKE|<=|>=|=)\s*'?([^']+)'?/;
-          const match = condition.match(regex);
+          const dateRegex = /(\w+\.\w+)\s*(>=|<=|=)\s*'(\d{4}-\d{2}-\d{2})'/; // Regex for date
 
+          // Check for regular field conditions (like title, amount, etc.)
+          const match = condition.match(regex);
           if (match) {
             const field = match[1];
             const operator = match[2];
@@ -110,6 +453,23 @@ export class TransactionService {
                 return { amount: { [Op.gte]: parseFloat(value) } };
             }
           }
+
+          // Check for date-based conditions
+          const dateMatch = condition.match(dateRegex);
+          if (dateMatch) {
+            const field = dateMatch[1];
+            const operator = dateMatch[2];
+            const dateValue = dateMatch[3];
+
+            if (field === "transaction.date") {
+              if (operator === ">=")
+                return { date: { [Op.gte]: new Date(dateValue) } };
+              if (operator === "<=")
+                return { date: { [Op.lte]: new Date(dateValue) } };
+              if (operator === "=")
+                return { date: { [Op.eq]: new Date(dateValue) } };
+            }
+          }
         })
         .filter(Boolean);
 
@@ -117,51 +477,87 @@ export class TransactionService {
         filters[Op.and] = conditions;
       } else {
         console.warn("Invalid query format, returning empty results.");
-        return { pending: [], completed: [], later: [] };
+        return status === "all"
+          ? {
+              transactions: [],
+              totalItems: 0,
+              totalPages: 0,
+              currentPage: page,
+              limit: size,
+            }
+          : { [status || "unknown"]: [] };
       }
     }
 
     const offset = (page - 1) * size;
+    const isAll = !status || status === "all";
 
-    const statusesToFetch = status
-      ? [status]
-      : ["pending", "completed", "later"];
-    const statusResults: { [key: string]: any } = {};
+    // ✅ Unified pagination for "all"
+    if (isAll) {
+      const result = await Transaction.findAndCountAll({
+        where: {
+          ...filters,
+          status: { [Op.in]: ["pending", "completed", "later"] },
+        },
+        limit: size,
+        offset,
+        order: [order],
+        include: [
+          {
+            model: Category,
+            as: "category",
+            attributes: ["id", "name", "parentId"],
+            include: [
+              { model: Category, as: "parent", attributes: ["id", "name"] },
+            ],
+          },
+          { model: Account, as: "account", attributes: ["id", "name"] },
+          { model: Person, as: "person", attributes: ["id", "name"] },
+        ],
+      });
 
-    await Promise.all(
-      statusesToFetch.map(async (statusItem) => {
-        const result = await Transaction.findAndCountAll({
-          where: { ...filters, status: statusItem }, 
-          limit: size,
-          offset,
-          order: [order],
+      return {
+        transactions: result.rows.map((transaction) =>
+          transaction.get({ plain: true })
+        ),
+        totalItems: result.count,
+        totalPages: Math.ceil(result.count / size),
+        currentPage: page,
+        limit: size,
+      };
+    }
+
+    // ✅ Paginated fetch for specific status tab
+    const result = await Transaction.findAndCountAll({
+      where: { ...filters, status },
+      limit: size,
+      offset,
+      order: [order],
+      include: [
+        {
+          model: Category,
+          as: "category",
+          attributes: ["id", "name", "parentId"],
           include: [
-            {
-              model: Category,
-              as: "category",
-              attributes: ["id", "name", "parentId"],
-              include: [
-                { model: Category, as: "parent", attributes: ["id", "name"] },
-              ],
-            },
-            { model: Account, as: "account", attributes: ["id", "name"] },
-            { model: Person, as: "person", attributes: ["id", "name"] },
+            { model: Category, as: "parent", attributes: ["id", "name"] },
           ],
-        });
+        },
+        { model: Account, as: "account", attributes: ["id", "name"] },
+        { model: Person, as: "person", attributes: ["id", "name"] },
+      ],
+    });
 
-        statusResults[statusItem] = {
-          transactions: result.rows.map((transaction) =>
-            transaction.get({ plain: true })
-          ),
-          totalItems: result.count,
-          totalPages: Math.ceil(result.count / size),
-          currentPage: page,
-          limit: size,
-        };
-      })
-    );
-
-    return statusResults;
+    return {
+      [status]: {
+        transactions: result.rows.map((transaction) =>
+          transaction.get({ plain: true })
+        ),
+        totalItems: result.count,
+        totalPages: Math.ceil(result.count / size),
+        currentPage: page,
+        limit: size,
+      },
+    };
   }
 
   static async getTransactionById(transactionId: string) {
