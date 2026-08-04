@@ -8,12 +8,8 @@ router.get("/hierarchy", CategoryController.getHierarchy);
 
 router.get("/", CategoryController.getAllCategories);
 router.get("/fetch", CategoryController.fetchCategories);
-router.get("/:id", CategoryController.getCategoryById);
-router.post("/", CategoryController.createCategory);
-router.put("/:id", CategoryController.updateCategory);
-router.delete("/:id", CategoryController.deleteCategory);
 
-router.get("/categories/parent/:parentId", async (req, res) => {
+router.get("/parent/:parentId", async (req, res) => {
   try {
     const parentId = req.params.parentId;
     const categories = await CategoryController.getCategoriesByParentId(
@@ -27,5 +23,10 @@ router.get("/categories/parent/:parentId", async (req, res) => {
       .json({ message: "Failed to fetch categories by parent ID." });
   }
 });
+
+router.get("/:id", CategoryController.getCategoryById);
+router.post("/", CategoryController.createCategory);
+router.put("/:id", CategoryController.updateCategory);
+router.delete("/:id", CategoryController.deleteCategory);
 
 export default router;

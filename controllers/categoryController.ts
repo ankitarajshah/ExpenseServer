@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { CategoryService } from "../services/categoryService";
 import { Category } from "../models";
+import { AppError } from "../utils/AppError";
 const validateParentCategory = async (parentId: string) => {
   if (parentId) {
     const parentCategory = await CategoryService.getCategoryById(parentId);
@@ -95,7 +96,7 @@ export class CategoryController {
         include: [
           {
             model: Category,
-            as: "children",
+            as: "subcategories",
             attributes: ["id", "name", "parentId"],
           },
         ],
@@ -177,9 +178,15 @@ export class CategoryController {
           message: "Category has subcategories and cannot be deleted.",
         });
       }
+
+      await CategoryService.deleteCategory(id);
+
       res.status(200).json({ message: "Category deleted successfully." });
     } catch (error) {
       console.error("Error deleting category:", error);
+      if (error instanceof AppError) {
+        return res.status(error.statusCode).json({ message: error.message });
+      }
       res
         .status(500)
         .json({ message: "Failed to delete category due to a server error." });

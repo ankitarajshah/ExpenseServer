@@ -72,10 +72,30 @@ export class TransactionController {
         ? [categoryId]
         : [];
 
+      if (transactionCategoryId.length > 0) {
+        const category = await CategoryService.getCategoryById(
+          transactionCategoryId[0]
+        );
+        if (!category) {
+          return res
+            .status(400)
+            .json({ success: false, message: "Invalid category ID" });
+        }
+      }
+
+      if (personId) {
+        const person = await PersonService.getPersonById(personId);
+        if (!person) {
+          return res
+            .status(400)
+            .json({ success: false, message: "Invalid person ID" });
+        }
+      }
+
       const transaction = await TransactionService.createTransaction({
         title,
         amount,
-        status: "pending",
+        status: status || "pending",
         date,
         transactionType,
         categoryId:
@@ -97,11 +117,13 @@ export class TransactionController {
   static async getTransactions(req: Request, res: Response) {
     try {
       const order = (req.query.order as [string, "ASC" | "DESC"]) || [
-        "date",
-        "DESC",
+        ["date", "DESC"],
+        ["id", "ASC"],
       ];
       const pageAsNumber = Number.parseInt(req.query.page as string);
-      const sizeAsNumber = Number.parseInt(req.query.size as string);
+      const sizeAsNumber = Number.parseInt(
+        (req.query.size ?? req.query.limit) as string
+      );
       const query = req.query.query as string | undefined;
       const status = req.query.status as string | undefined;
       const page =
@@ -114,7 +136,7 @@ export class TransactionController {
         page,
         size,
         query,
-        status
+        status,
       });
 
       return res.status(200).json({
@@ -174,13 +196,24 @@ export class TransactionController {
           .json({ success: false, message: "Transaction not found" });
       }
 
+      // `=== undefined` (not `??`) is deliberate: `??` treats an explicit
+      // `null` from the client the same as a field that was never sent,
+      // silently reverting it back to the existing value — making it
+      // impossible to ever clear a nullable field (amount, transactionType,
+      // accountId) via update. TransactionForm's "Handle Later" path sends
+      // e.g. `amount: formData.amount || null` intending to clear it, but
+      // the old value always won instead.
       const updatedTransactionData: any = {
-        title: title ?? existingTransaction.title,
-        amount: amount ?? existingTransaction.amount,
-        date: new Date(date) ?? existingTransaction.date,
-        transactionType: transactionType ?? existingTransaction.transactionType,
-        status: status ?? existingTransaction.status,
-        accountId: accountId ?? existingTransaction.accountId,
+        title: title === undefined ? existingTransaction.title : title,
+        amount: amount === undefined ? existingTransaction.amount : amount,
+        date: date ? new Date(date) : existingTransaction.date,
+        transactionType:
+          transactionType === undefined
+            ? existingTransaction.transactionType
+            : transactionType,
+        status: status || existingTransaction.status,
+        accountId:
+          accountId === undefined ? existingTransaction.accountId : accountId,
         tags,
       };
       if (status === "later") {
@@ -208,39 +241,19 @@ export class TransactionController {
         updatedTransactionData.categoryId = categoryId;
       }
 
-      const updateResult = await TransactionService.updateTransaction(
+      // Not gating on the returned affected-row count here: MySQL reports 0
+      // affected rows when an UPDATE matches a row but every column value is
+      // already identical to what's being set (e.g. clearing a field that's
+      // already null) — that's a legitimate no-op success, not a failure.
+      // Existence was already confirmed above, so if this didn't throw, it
+      // succeeded.
+      await TransactionService.updateTransaction(
         transactionId,
         updatedTransactionData
       );
-      if (updateResult === 0) {
-        return res
-          .status(400)
-          .json({ success: false, message: "Failed to update transaction" });
-      }
-      function processTags(
-        tags: { label: string; value: string; id?: string }[]
-      ) {
-        return tags.map((tag) => {
-          if (tag.value) {
-            return { id: tag.value };
-          } else {
-            return { title: tag.label };
-          }
-        });
-      }
 
-      if (tags) {
-        const tagData = processTags(tags);
-
-        try {
-          await TransactionService.upsertTransactionTag(transactionId, tagData);
-        } catch (error) {
-          console.error("Error updating transaction:", error);
-          return res
-            .status(500)
-            .json({ success: false, message: "Failed to update tags" });
-        }
-      }
+      // Tag sync is handled entirely inside TransactionService.updateTransaction
+      // (via upsertTransactionTag) — do not duplicate that work here.
 
       const updatedTransaction = await TransactionService.getTransactionById(
         transactionId
@@ -287,20 +300,9 @@ export class TransactionController {
         return res.status(400).json({ message: "No transactions provided" });
       }
 
-      const validTransactions = transactions
-        .map((transaction: any) => {
-          if (!transaction.title || !transaction.date) {
-            return null;
-          }
-
-          const amount = transaction.amount !== null ? transaction.amount : 0;
-
-          return {
-            ...transaction,
-            amount,
-          };
-        })
-        .filter((transaction) => transaction !== null);
+      const validTransactions = transactions.filter(
+        (transaction: any) => transaction.title && transaction.date
+      );
 
       if (validTransactions.length === 0) {
         return res

@@ -5,6 +5,7 @@ import { Account } from "../models";
 import { Tag } from "../models";
 import { Person } from "../models";
 import { Op } from "sequelize";
+import sequelize from "../config/sequelize";
 interface UpdateTransactionData {
   title: string;
   date: string;
@@ -59,356 +60,26 @@ export class TransactionService {
       accountId: accountIdString,
       categoryId,
       personId: personId ?? undefined,
-      tags,
     });
+
+    if (tags && tags.length > 0) {
+      const tagData = tags.map((item: any) => {
+        const isExistingTag =
+          item.value?.includes("-") || item.id?.includes("-");
+        return {
+          id: isExistingTag ? item.value || item.id : undefined,
+          name: !isExistingTag ? item.label : undefined,
+        };
+      });
+
+      await TransactionService.upsertTransactionTag(
+        newTransaction.id,
+        tagData
+      );
+    }
 
     return newTransaction;
   }
-  // static async getTransactions({
-  //   query,
-  //   page,
-  //   size,
-  //   status,
-  //   order,
-  // }: {
-  //   query?: string;
-  //   page: number;
-  //   size: number;
-  //   status?: string;
-  //   order: [string, "ASC" | "DESC"];
-  // }) {
-  //   const filters: any = {};
-
-  //   if (status) {
-  //     filters.status = status;
-  //   }
-  //   console.log({ status });
-  //   if (query) {
-  //     const conditions = query
-  //       .split(" AND ")
-  //       .map((condition: string) => {
-  //         const regex = /(\w+\.\w+)\s*(LIKE|<=|>=|=)\s*'?([^']+)'?/;
-  //         const match = condition.match(regex);
-
-  //         if (match) {
-  //           const field = match[1];
-  //           const operator = match[2];
-  //           const value = match[3];
-
-  //           if (field === "transaction.title" && operator === "LIKE") {
-  //             return { title: { [Op.like]: `%${value}%` } };
-  //           } else if (field === "category.id" && operator === "=") {
-  //             return { "$category.id$": { [Op.eq]: value } };
-  //           } else if (field === "category.parentId" && operator === "=") {
-  //             return { "$category.parentId$": { [Op.eq]: value } };
-  //           } else if (field === "transaction.amount") {
-  //             if (operator === "=")
-  //               return { amount: { [Op.eq]: parseFloat(value) } };
-  //             if (operator === "<=")
-  //               return { amount: { [Op.lte]: parseFloat(value) } };
-  //             if (operator === ">=")
-  //               return { amount: { [Op.gte]: parseFloat(value) } };
-  //           }
-  //         }
-  //       })
-  //       .filter(Boolean);
-
-  //     if (conditions.length > 0) {
-  //       filters[Op.and] = conditions;
-  //     } else {
-  //       console.warn("Invalid query format, returning empty results.");
-  //       return { pending: [], completed: [], later: [] };
-  //     }
-  //   }
-
-  //   const offset = (page - 1) * size;
-
-  //   const statusesToFetch = status
-  //     ? [status]
-  //     : ["pending", "completed", "later"];
-  //   const statusResults: { [key: string]: any } = {};
-
-  //   await Promise.all(
-  //     statusesToFetch.map(async (statusItem) => {
-  //       const result = await Transaction.findAndCountAll({
-  //         where: { ...filters, status: statusItem },
-  //         limit: size,
-  //         offset,
-  //         order: [order],
-  //         include: [
-  //           {
-  //             model: Category,
-  //             as: "category",
-  //             attributes: ["id", "name", "parentId"],
-  //             include: [
-  //               { model: Category, as: "parent", attributes: ["id", "name"] },
-  //             ],
-  //           },
-  //           { model: Account, as: "account", attributes: ["id", "name"] },
-  //           { model: Person, as: "person", attributes: ["id", "name"] },
-  //         ],
-  //       });
-
-  //       statusResults[statusItem] = {
-  //         transactions: result.rows.map((transaction) =>
-  //           transaction.get({ plain: true })
-  //         ),
-  //         totalItems: result.count,
-  //         totalPages: Math.ceil(result.count / size),
-  //         currentPage: page,
-  //         limit: size,
-  //       };
-  //     })
-  //   );
-
-  //   return statusResults;
-  // }
-
-  // static async getTransactions({
-  //   query,
-  //   page,
-  //   size,
-  //   status,
-  //   order,
-  // }: {
-  //   query?: string;
-  //   page: number;
-  //   size: number;
-  //   status?: string;
-  //   order: [string, "ASC" | "DESC"];
-  // }) {
-  //   const filters: any = {};
-
-  //   if (query) {
-  //     const conditions = query
-  //       .split(" AND ")
-  //       .map((condition: string) => {
-  //         const regex = /(\w+\.\w+)\s*(LIKE|<=|>=|=)\s*'?([^']+)'?/;
-  //         const match = condition.match(regex);
-
-  //         if (match) {
-  //           const field = match[1];
-  //           const operator = match[2];
-  //           const value = match[3];
-
-  //           if (field === "transaction.title" && operator === "LIKE") {
-  //             return { title: { [Op.like]: `%${value}%` } };
-  //           } else if (field === "category.id" && operator === "=") {
-  //             return { "$category.id$": { [Op.eq]: value } };
-  //           } else if (field === "category.parentId" && operator === "=") {
-  //             return { "$category.parentId$": { [Op.eq]: value } };
-  //           } else if (field === "transaction.amount") {
-  //             if (operator === "=") return { amount: { [Op.eq]: parseFloat(value) } };
-  //             if (operator === "<=") return { amount: { [Op.lte]: parseFloat(value) } };
-  //             if (operator === ">=") return { amount: { [Op.gte]: parseFloat(value) } };
-  //           }
-  //         }
-  //       })
-  //       .filter(Boolean);
-
-  //     if (conditions.length > 0) {
-  //       filters[Op.and] = conditions;
-  //     } else {
-  //       console.warn("Invalid query format, returning empty results.");
-  //       return status === "all"
-  //         ? { transactions: [], totalItems: 0, totalPages: 0, currentPage: page, limit: size }
-  //         : { [status || "unknown"]: [] };
-  //     }
-  //   }
-
-  //   const offset = (page - 1) * size;
-
-  //   // Multiple status fetch if "all", else single
-  //   const isAll = !status || status === "all";
-  //   const statusesToFetch = isAll ? ["pending", "completed", "later"] : [status];
-
-  //   const results = await Promise.all(
-  //     statusesToFetch.map(async (statusItem) => {
-  //       const result = await Transaction.findAndCountAll({
-  //         where: { ...filters, status: statusItem },
-  //         limit: size,
-  //         offset,
-  //         order: [order],
-  //         include: [
-  //           {
-  //             model: Category,
-  //             as: "category",
-  //             attributes: ["id", "name", "parentId"],
-  //             include: [{ model: Category, as: "parent", attributes: ["id", "name"] }],
-  //           },
-  //           { model: Account, as: "account", attributes: ["id", "name"] },
-  //           { model: Person, as: "person", attributes: ["id", "name"] },
-  //         ],
-  //       });
-
-  //       return {
-  //         status: statusItem,
-  //         transactions: result.rows.map((transaction) => transaction.get({ plain: true })),
-  //         count: result.count,
-  //       };
-  //     })
-  //   );
-
-  //   if (isAll) {
-  //     // One unified query for all statuses
-  //     const result = await Transaction.findAndCountAll({
-  //       where: {
-  //         ...filters,
-  //         status: { [Op.in]: ["pending", "completed", "later"] },
-  //       },
-  //       limit: size,
-  //       offset,
-  //       order: [order],
-  //       include: [
-  //         {
-  //           model: Category,
-  //           as: "category",
-  //           attributes: ["id", "name", "parentId"],
-  //           include: [{ model: Category, as: "parent", attributes: ["id", "name"] }],
-  //         },
-  //         { model: Account, as: "account", attributes: ["id", "name"] },
-  //         { model: Person, as: "person", attributes: ["id", "name"] },
-  //       ],
-  //     });
-
-  //     return {
-  //       transactions: result.rows.map((transaction) => transaction.get({ plain: true })),
-  //       totalItems: result.count,
-  //       totalPages: Math.ceil(result.count / size),
-  //       currentPage: page,
-  //       limit: size,
-  //     };
-  //   }
-  //    else {
-  //     const only = results[0];
-  //     return {
-  //       [only.status]: {
-  //         transactions: only.transactions,
-  //         totalItems: only.count,
-  //         totalPages: Math.ceil(only.count / size),
-  //         currentPage: page,
-  //         limit: size,
-  //       },
-  //     };
-  //   }
-  // }
-  // static async getTransactions({
-  //   query,
-  //   page,
-  //   size,
-  //   status,
-  //   order,
-  // }: {
-  //   query?: string;
-  //   page: number;
-  //   size: number;
-  //   status?: string;
-  //   order: [string, "ASC" | "DESC"];
-  // }) {
-  //   const filters: any = {};
-
-  //   if (query) {
-  //     const conditions = query
-  //       .split(" AND ")
-  //       .map((condition: string) => {
-  //         const regex = /(\w+\.\w+)\s*(LIKE|<=|>=|=)\s*'?([^']+)'?/;
-  //         const match = condition.match(regex);
-
-  //         if (match) {
-  //           const field = match[1];
-  //           const operator = match[2];
-  //           const value = match[3];
-
-  //           if (field === "transaction.title" && operator === "LIKE") {
-  //             return { title: { [Op.like]: `%${value}%` } };
-  //           } else if (field === "category.id" && operator === "=") {
-  //             return { "$category.id$": { [Op.eq]: value } };
-  //           } else if (field === "category.parentId" && operator === "=") {
-  //             return { "$category.parentId$": { [Op.eq]: value } };
-  //           } else if (field === "transaction.amount") {
-  //             if (operator === "=")
-  //               return { amount: { [Op.eq]: parseFloat(value) } };
-  //             if (operator === "<=")
-  //               return { amount: { [Op.lte]: parseFloat(value) } };
-  //             if (operator === ">=")
-  //               return { amount: { [Op.gte]: parseFloat(value) } };
-  //           }
-  //         }
-  //       })
-  //       .filter(Boolean);
-
-  //     if (conditions.length > 0) {
-  //       filters[Op.and] = conditions;
-  //     } else {
-  //       console.warn("Invalid query format, returning empty results.");
-  //       return status === "all"
-  //         ? { transactions: [], totalItems: 0, totalPages: 0, currentPage: page, limit: size }
-  //         : { [status || "unknown"]: [] };
-  //     }
-  //   }
-
-  //   const offset = (page - 1) * size;
-  //   const isAll = !status || status === "all";
-
-  //   // ✅ Unified pagination for "all"
-  //   if (isAll) {
-  //     const result = await Transaction.findAndCountAll({
-  //       where: {
-  //         ...filters,
-  //         status: { [Op.in]: ["pending", "completed", "later"] },
-  //       },
-  //       limit: size,
-  //       offset,
-  //       order: [order],
-  //       include: [
-  //         {
-  //           model: Category,
-  //           as: "category",
-  //           attributes: ["id", "name", "parentId"],
-  //           include: [{ model: Category, as: "parent", attributes: ["id", "name"] }],
-  //         },
-  //         { model: Account, as: "account", attributes: ["id", "name"] },
-  //         { model: Person, as: "person", attributes: ["id", "name"] },
-  //       ],
-  //     });
-
-  //     return {
-  //       transactions: result.rows.map((transaction) => transaction.get({ plain: true })),
-  //       totalItems: result.count,
-  //       totalPages: Math.ceil(result.count / size),
-  //       currentPage: page,
-  //       limit: size,
-  //     };
-  //   }
-
-  //   // ✅ Paginated fetch for specific status tab
-  //   const result = await Transaction.findAndCountAll({
-  //     where: { ...filters, status },
-  //     limit: size,
-  //     offset,
-  //     order: [order],
-  //     include: [
-  //       {
-  //         model: Category,
-  //         as: "category",
-  //         attributes: ["id", "name", "parentId"],
-  //         include: [{ model: Category, as: "parent", attributes: ["id", "name"] }],
-  //       },
-  //       { model: Account, as: "account", attributes: ["id", "name"] },
-  //       { model: Person, as: "person", attributes: ["id", "name"] },
-  //     ],
-  //   });
-
-  //   return {
-  //     [status]: {
-  //       transactions: result.rows.map((transaction) => transaction.get({ plain: true })),
-  //       totalItems: result.count,
-  //       totalPages: Math.ceil(result.count / size),
-  //       currentPage: page,
-  //       limit: size,
-  //     },
-  //   };
-  // }
   static async getTransactions({
     query,
     page,
@@ -423,21 +94,21 @@ export class TransactionService {
     order: [string, "ASC" | "DESC"];
   }) {
     const filters: any = {};
-
+  
     if (query) {
       const conditions = query
         .split(" AND ")
         .map((condition: string) => {
           const regex = /(\w+\.\w+)\s*(LIKE|<=|>=|=)\s*'?([^']+)'?/;
           const dateRegex = /(\w+\.\w+)\s*(>=|<=|=)\s*'(\d{4}-\d{2}-\d{2})'/; // Regex for date
-
+  
           // Check for regular field conditions (like title, amount, etc.)
           const match = condition.match(regex);
           if (match) {
             const field = match[1];
             const operator = match[2];
             const value = match[3];
-
+  
             if (field === "transaction.title" && operator === "LIKE") {
               return { title: { [Op.like]: `%${value}%` } };
             } else if (field === "category.id" && operator === "=") {
@@ -453,14 +124,14 @@ export class TransactionService {
                 return { amount: { [Op.gte]: parseFloat(value) } };
             }
           }
-
+  
           // Check for date-based conditions
           const dateMatch = condition.match(dateRegex);
           if (dateMatch) {
             const field = dateMatch[1];
             const operator = dateMatch[2];
             const dateValue = dateMatch[3];
-
+  
             if (field === "transaction.date") {
               if (operator === ">=")
                 return { date: { [Op.gte]: new Date(dateValue) } };
@@ -472,7 +143,7 @@ export class TransactionService {
           }
         })
         .filter(Boolean);
-
+  
       if (conditions.length > 0) {
         filters[Op.and] = conditions;
       } else {
@@ -488,10 +159,10 @@ export class TransactionService {
           : { [status || "unknown"]: [] };
       }
     }
-
+  
     const offset = (page - 1) * size;
     const isAll = !status || status === "all";
-
+  
     // ✅ Unified pagination for "all"
     if (isAll) {
       const result = await Transaction.findAndCountAll({
@@ -501,7 +172,7 @@ export class TransactionService {
         },
         limit: size,
         offset,
-        order: [order],
+        order,
         include: [
           {
             model: Category,
@@ -526,13 +197,13 @@ export class TransactionService {
         limit: size,
       };
     }
-
+  
     // ✅ Paginated fetch for specific status tab
     const result = await Transaction.findAndCountAll({
       where: { ...filters, status },
       limit: size,
       offset,
-      order: [order],
+      order,
       include: [
         {
           model: Category,
@@ -546,7 +217,7 @@ export class TransactionService {
         { model: Person, as: "person", attributes: ["id", "name"] },
       ],
     });
-
+  
     return {
       [status]: {
         transactions: result.rows.map((transaction) =>
@@ -559,7 +230,7 @@ export class TransactionService {
       },
     };
   }
-
+  
   static async getTransactionById(transactionId: string) {
     try {
       const transaction = await Transaction.findByPk(transactionId, {
@@ -612,15 +283,28 @@ export class TransactionService {
           ? updateData.personId[0]
           : updateData.personId;
 
+      // `=== undefined` (not `??`) is deliberate: `??` treats an explicit
+      // `null` from the client the same as a field that was never sent,
+      // silently reverting it back to the existing value. That made it
+      // impossible to ever clear a nullable field (amount, categoryId,
+      // transactionType, accountId, personId) via update — e.g. TransactionForm's
+      // "Handle Later" path sends `amount: formData.amount || null` intending
+      // to clear it, but the old value always won instead.
+      const keepIfUndefined = <T>(incoming: T | undefined, existing: T): T =>
+        incoming === undefined ? existing : incoming;
+
       const updatedData: any = {
-        title: updateData.title ?? transaction.title,
-        amount: updateData.amount ?? transaction.amount,
-        categoryId: updateData.categoryId ?? transaction.categoryId,
-        transactionType:
-          updateData.transactionType ?? transaction.transactionType,
+        title: keepIfUndefined(updateData.title, transaction.title),
+        amount: keepIfUndefined(updateData.amount, transaction.amount),
+        date: updateData.date === undefined ? transaction.date : updateData.date,
+        categoryId: keepIfUndefined(updateData.categoryId, transaction.categoryId),
+        transactionType: keepIfUndefined(
+          updateData.transactionType,
+          transaction.transactionType
+        ),
         status: updateData.status,
-        accountId: updateData.accountId ?? transaction.accountId,
-        personId: personId ?? transaction.personId,
+        accountId: keepIfUndefined(updateData.accountId, transaction.accountId),
+        personId: keepIfUndefined(personId, transaction.personId),
         tags: updateData.tags ?? [],
       };
       if (updateData.status === "later") {
@@ -659,38 +343,49 @@ export class TransactionService {
     tagData: Array<{ id?: string; name?: string }>
   ): Promise<void> {
     try {
-      const existingTags = tagData.filter((tag) => tag.id);
-      const newTagsData = tagData.filter((tag) => !tag.id);
+      await sequelize.transaction(async (t) => {
+        const existingTags = tagData.filter((tag) => tag.id);
+        const newTagsData = tagData.filter((tag) => !tag.id);
 
-      const newTags = await Promise.all(
-        newTagsData.map(async (tag) => {
-          try {
-            const createdTag = await Tag.create({ title: tag.name ?? "" });
-            return createdTag.id;
-          } catch (error) {
-            console.error(`Failed to create new tag ${tag.name}: `, error);
-            throw new Error("Failed to create new tag");
-          }
-        })
-      );
-
-      const allTagIds = [
-        ...existingTags.map((tag) => tag.id!).filter((id) => id !== undefined),
-        ...newTags,
-      ];
-
-      await TransactionTag.destroy({
-        where: { transactionId },
-      });
-
-      await Promise.all(
-        allTagIds.map((tagId) =>
-          TransactionTag.upsert({
-            transactionId,
-            tagId,
+        const newTags = await Promise.all(
+          newTagsData.map(async (tag) => {
+            try {
+              const createdTag = await Tag.create(
+                { title: tag.name ?? "" },
+                { transaction: t }
+              );
+              return createdTag.id;
+            } catch (error) {
+              console.error(`Failed to create new tag ${tag.name}: `, error);
+              throw new Error("Failed to create new tag");
+            }
           })
-        )
-      );
+        );
+
+        const allTagIds = [
+          ...existingTags
+            .map((tag) => tag.id!)
+            .filter((id) => id !== undefined),
+          ...newTags,
+        ];
+
+        await TransactionTag.destroy({
+          where: { transactionId },
+          transaction: t,
+        });
+
+        await Promise.all(
+          allTagIds.map((tagId) =>
+            TransactionTag.upsert(
+              {
+                transactionId,
+                tagId,
+              },
+              { transaction: t }
+            )
+          )
+        );
+      });
     } catch (error) {
       console.error(`Failed to update transaction tags: `, error);
       throw new Error("Failed to update transaction tags");

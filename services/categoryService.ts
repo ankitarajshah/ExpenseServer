@@ -1,4 +1,6 @@
 import { Category, CategoryCreationAttributes } from "../models/category";
+import { Transaction } from "../models";
+import { AppError } from "../utils/AppError";
 import sequelize from "../config/sequelize";
 
 export interface CategoryHierarchy {
@@ -42,9 +44,6 @@ export class CategoryService {
             ]
           : [],
       });
-      if (!category) {
-        throw new Error(`Category with ID ${id} not found.`);
-      }
       return category;
     } catch (error) {
       throw new Error(
@@ -269,12 +268,39 @@ export class CategoryService {
         categoryData.parentId !== undefined &&
         category.parentId !== categoryData.parentId
       ) {
+        if (categoryData.parentId === id) {
+          throw new Error("A category cannot be its own parent.");
+        }
+
         const parentCategory = await Category.findByPk(categoryData.parentId);
 
         if (!parentCategory) {
           throw new Error(
             "Invalid parent category. Please provide a valid parent category ID."
           );
+        }
+
+        // Prevent circular references: walk up the ancestor chain of the
+        // proposed new parent and reject if the category being updated is
+        // found among its own ancestors (which would create a cycle).
+        const visited = new Set<string>([parentCategory.id]);
+        let ancestorId: string | null | undefined = parentCategory.parentId;
+        while (ancestorId) {
+          if (ancestorId === id) {
+            throw new Error(
+              "Invalid parent category. This change would create a circular category reference."
+            );
+          }
+          if (visited.has(ancestorId)) {
+            // Existing corrupted cycle in the data; stop walking rather than loop forever.
+            break;
+          }
+          visited.add(ancestorId);
+          const ancestor: Category | null = await Category.findByPk(ancestorId);
+          if (!ancestor) {
+            break;
+          }
+          ancestorId = ancestor.parentId;
         }
 
         const newLevel = await this.computeCategoryLevel(categoryData.parentId);
@@ -301,8 +327,21 @@ export class CategoryService {
         throw new Error(`Category with ID ${id} not found.`);
       }
 
+      const referencingTransactions = await Transaction.count({
+        where: { categoryId: id },
+      });
+      if (referencingTransactions > 0) {
+        throw new AppError(
+          "This category is used by existing transactions and cannot be deleted.",
+          400
+        );
+      }
+
       await category.destroy();
     } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
       throw new Error(
         "Error deleting category: " +
           (error instanceof Error ? error.message : "Unknown error")

@@ -73,7 +73,7 @@ class Transaction
   }
 
   static validateUpdate(values: any) {
-    if (!values.title || !values.date || values.status) {
+    if (!values.title || !values.date) {
       throw new Error("All fields are required for update");
     }
   }

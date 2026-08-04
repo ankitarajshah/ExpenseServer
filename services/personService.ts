@@ -1,4 +1,6 @@
 import { Person, PersonCreationAttributes } from "../models/person";
+import { Transaction } from "../models";
+import { AppError } from "../utils/AppError";
 
 export class PersonService {
   static async getAllPersons() {
@@ -17,9 +19,6 @@ export class PersonService {
   static async getPersonById(id: string) {
     try {
       const person = await Person.findByPk(id);
-      if (!person) {
-        throw new Error("Person not found");
-      }
       return person;
     } catch (error) {
       throw new Error(
@@ -46,13 +45,26 @@ export class PersonService {
     try {
       const person = await Person.findByPk(id);
       if (!person) {
-        throw new Error("Person not found");
+        return false;
+      }
+
+      const referencingTransactions = await Transaction.count({
+        where: { personId: id },
+      });
+      if (referencingTransactions > 0) {
+        throw new AppError(
+          "This person is used by existing transactions and cannot be deleted.",
+          400
+        );
       }
 
       const result = await Person.destroy({ where: { id } });
 
       return result > 0;
     } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
       throw new Error(
         "Error deleting person: " +
           (error instanceof Error ? error.message : "Unknown error")

@@ -1,5 +1,7 @@
 
 import { Account } from "../models/account";
+import { Transaction } from "../models";
+import { AppError } from "../utils/AppError";
 
 export class AccountService {
   static async getAllAccounts() {
@@ -24,7 +26,7 @@ export class AccountService {
     } catch (error) {
       throw new Error(
         "Error creating account: " +
-          +(error instanceof Error ? error.message : "Unknown error")
+          (error instanceof Error ? error.message : "Unknown error")
       );
     }
   }
@@ -42,12 +44,25 @@ export class AccountService {
 
   static async deleteAccount(id: string) {
     try {
+      const referencingTransactions = await Transaction.count({
+        where: { accountId: id },
+      });
+      if (referencingTransactions > 0) {
+        throw new AppError(
+          "This account is used by existing transactions and cannot be deleted.",
+          400
+        );
+      }
+
       const result = await Account.destroy({ where: { id } });
       return result;
     } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
       throw new Error(
         "Error deleting account: " +
-          +(error instanceof Error ? error.message : "Unknown error")
+          (error instanceof Error ? error.message : "Unknown error")
       );
     }
   }

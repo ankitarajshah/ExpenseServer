@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { PersonService } from "../services/personService";
+import { AppError } from "../utils/AppError";
 
 export class PersonController {
   static async getAllPerson(req: Request, res: Response) {
@@ -40,7 +41,9 @@ export class PersonController {
         res.status(404).json({ message: "Person not found" });
       }
     } catch (error: unknown) {
-      if (error instanceof Error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({ message: error.message });
+      } else if (error instanceof Error) {
         res.status(500).json({ message: error.message });
       } else {
         res.status(500).json({ message: "An unknown error occurred." });

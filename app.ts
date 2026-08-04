@@ -1,6 +1,7 @@
 import express, { Express, Request, Response } from "express";
-import sequelize from "./config/sequelize";
+import helmet from "helmet";
 import cors from "cors";
+import sequelize from "./config/sequelize";
 
 import { initModels } from "./models/index";
 import categoryRoutes from "./routes/categoryRoutes";
@@ -9,10 +10,20 @@ import accountRoutes from "./routes/accountRoutes";
 import transactionRoutes from "./routes/transactionRoutes";
 import tagRoutes from "./routes/tagRoutes";
 
+import { requestLogger } from "./middlewares/requestLogger";
+import { apiLimiter } from "./middlewares/rateLimiter";
+import { notFoundHandler } from "./middlewares/notFoundHandler";
+import { errorHandler } from "./middlewares/errorHandler";
+import { logger } from "./utils/logger";
+
 const app: Express = express();
 initModels(sequelize);
+
+app.use(helmet());
 app.use(cors());
 app.use(express.json());
+app.use(requestLogger);
+app.use("/api", apiLimiter);
 
 app.get("/health", async (req: Request, res: Response) => {
   try {
@@ -36,36 +47,34 @@ app.get("/health", async (req: Request, res: Response) => {
 });
 
 const syncDatabase = async () => {
-  try {
-    await sequelize.sync();
-    console.log("Models are in sync with the database.");
-  } catch (error) {
-    console.error("Error syncing models:", error);
+  if (process.env.NODE_ENV === "development" && process.env.SYNC_DB === "true") {
+    try {
+      await sequelize.sync();
+      logger.info("Models are in sync with the database.");
+    } catch (error) {
+      logger.error("Error syncing models", { error });
+    }
   }
 };
+
 app.use("/api/tags", tagRoutes);
 app.use("/api/persons", personRoutes);
 app.use("/api/accounts", accountRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/transactions", transactionRoutes);
 
-app.use((err: any, req: Request, res: Response, next: Function) => {
-  console.error(err.stack);
-  res.status(500).json({
-    message: "Something went wrong!",
-    error: err.message,
-  });
-});
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   await syncDatabase();
   app.listen(PORT, () => {
-    console.log(`Server listening on port ${PORT}`);
+    logger.info(`Server listening on port ${PORT}`);
   });
 };
 
 startServer().catch((err) => {
-  console.error("Failed to start the server:", err);
+  logger.error("Failed to start the server", { error: err });
 });
