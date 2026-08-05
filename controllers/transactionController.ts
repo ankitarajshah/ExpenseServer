@@ -2,7 +2,8 @@ import { Request, Response } from "express";
 import * as TransactionService from "../services/transactionService";
 import * as CategoryService from "../services/categoryService";
 import * as PersonService from "../services/personService";
-import { Category, Transaction } from "../models";
+import * as AccountService from "../services/accountService";
+import { Account, Category, Person, Transaction } from "../models";
 import { Op, Sequelize, ValidationError, ForeignKeyConstraintError } from "sequelize";
 
 const ALLOWED_STATUSES = ["completed", "pending", "later"];
@@ -56,6 +57,8 @@ export const createTransaction = async (req: Request, res: Response) => {
     tags,
   }: CreateTransactionData = req.body;
 
+  const userId = req.user!.id;
+
   try {
     if (!title || !date) {
       return res.status(400).json({
@@ -76,11 +79,7 @@ export const createTransaction = async (req: Request, res: Response) => {
       });
     }
 
-    const account = accountId
-      ? Array.isArray(accountId)
-        ? accountId.filter((id) => id !== undefined)
-        : [accountId]
-      : [];
+    const accountIdString = Array.isArray(accountId) ? accountId[0] : accountId;
 
     const tagsArray = Array.isArray(tags) ? tags : tags ? [tags] : [];
     const transactionCategoryId = Array.isArray(categoryId)
@@ -91,7 +90,8 @@ export const createTransaction = async (req: Request, res: Response) => {
 
     if (transactionCategoryId.length > 0) {
       const category = await CategoryService.getCategoryById(
-        transactionCategoryId[0]
+        transactionCategoryId[0],
+        userId
       );
       if (!category) {
         return res
@@ -101,7 +101,7 @@ export const createTransaction = async (req: Request, res: Response) => {
     }
 
     if (personId) {
-      const person = await PersonService.getPersonById(personId);
+      const person = await PersonService.getPersonById(personId, userId);
       if (!person) {
         return res
           .status(400)
@@ -109,20 +109,34 @@ export const createTransaction = async (req: Request, res: Response) => {
       }
     }
 
-    const transaction = await TransactionService.createTransaction({
-      title,
-      amount,
-      status: status || "pending",
-      date,
-      transactionType,
-      categoryId:
-        transactionCategoryId.length > 0
-          ? transactionCategoryId[0]
-          : undefined,
-      personId,
-      tags: tagsArray,
-      accountId,
-    });
+    // Previously unvalidated — a client could reference another tenant's
+    // account id here, since the FK alone doesn't care whose account it is.
+    if (accountIdString) {
+      const account = await AccountService.getAccountById(accountIdString, userId);
+      if (!account) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Invalid account ID" });
+      }
+    }
+
+    const transaction = await TransactionService.createTransaction(
+      {
+        title,
+        amount,
+        status: status || "pending",
+        date,
+        transactionType,
+        categoryId:
+          transactionCategoryId.length > 0
+            ? transactionCategoryId[0]
+            : undefined,
+        personId,
+        tags: tagsArray,
+        accountId: accountIdString,
+      },
+      userId
+    );
     return res.status(201).json({ success: true, transaction });
   } catch (error) {
     console.error("Error creating transaction:", error);
@@ -160,6 +174,7 @@ export const getTransactions = async (req: Request, res: Response) => {
       size,
       query,
       status,
+      userId: req.user!.id,
     });
 
     return res.status(200).json({
@@ -179,7 +194,8 @@ export const getTransactionById = async (req: Request, res: Response) => {
 
   try {
     const transaction = await TransactionService.getTransactionById(
-      transactionId
+      transactionId,
+      req.user!.id
     );
     if (!transaction) {
       return res
@@ -208,10 +224,12 @@ export const updateTransaction = async (req: Request, res: Response) => {
     personId,
     status,
   }: UpdateTransactionData = req.body;
+  const userId = req.user!.id;
 
   try {
     const existingTransaction = await TransactionService.getTransactionById(
-      transactionId
+      transactionId,
+      userId
     );
     if (!existingTransaction) {
       return res
@@ -250,7 +268,7 @@ export const updateTransaction = async (req: Request, res: Response) => {
       updatedTransactionData.status = "later";
     }
     if (personId) {
-      const personExists = await PersonService.getPersonById(personId);
+      const personExists = await PersonService.getPersonById(personId, userId);
       if (!personExists) {
         return res
           .status(400)
@@ -260,15 +278,24 @@ export const updateTransaction = async (req: Request, res: Response) => {
     }
 
     if (categoryId) {
-      const categoryExists = await CategoryService.getCategoryById(
-        categoryId
-      );
+      const categoryExists = await CategoryService.getCategoryById(categoryId, userId);
       if (!categoryExists) {
         return res
           .status(400)
           .json({ success: false, message: "Category not found" });
       }
       updatedTransactionData.categoryId = categoryId;
+    }
+
+    // Same cross-tenant guard as createTransaction — validate a newly
+    // supplied accountId belongs to this user before letting it through.
+    if (accountId !== undefined && accountId !== existingTransaction.accountId) {
+      const accountExists = await AccountService.getAccountById(accountId, userId);
+      if (!accountExists) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Invalid account ID" });
+      }
     }
 
     // Not gating on the returned affected-row count here: MySQL reports 0
@@ -279,14 +306,16 @@ export const updateTransaction = async (req: Request, res: Response) => {
     // succeeded.
     await TransactionService.updateTransaction(
       transactionId,
-      updatedTransactionData
+      updatedTransactionData,
+      userId
     );
 
     // Tag sync is handled entirely inside TransactionService.updateTransaction
     // (via upsertTransactionTag) — do not duplicate that work here.
 
     const updatedTransaction = await TransactionService.getTransactionById(
-      transactionId
+      transactionId,
+      userId
     );
 
     return res
@@ -309,7 +338,8 @@ export const deleteTransaction = async (req: Request, res: Response) => {
   const transactionId = req.params.id;
   try {
     const { success } = await TransactionService.deleteTransaction(
-      transactionId
+      transactionId,
+      req.user!.id
     );
     if (!success) {
       return res
@@ -335,14 +365,67 @@ export const bulkInsertTransactions = async (req: Request, res: Response) => {
       return res.status(400).json({ message: "No transactions provided" });
     }
 
-    const validTransactions = transactions.filter(
-      (transaction: any) => transaction.title && transaction.date
-    );
+    const userId = req.user!.id;
+    const validTransactions = transactions
+      .filter((transaction: any) => transaction.title && transaction.date)
+      // `userId` last so it always wins over anything a client tried to set
+      // per-row — ownership is server-decided, never client-supplied.
+      .map((transaction: any) => ({ ...transaction, userId }));
 
     if (validTransactions.length === 0) {
       return res
         .status(400)
         .json({ message: "No valid transactions found." });
+    }
+
+    // This endpoint calls Transaction.bulkCreate() directly rather than
+    // going through TransactionService.createTransaction, so it doesn't
+    // get that function's per-row accountId/categoryId/personId ownership
+    // checks for free — without this, a client could bulk-insert rows
+    // referencing another tenant's account/category/person and get that
+    // tenant's data back embedded in the response via the association
+    // `include` on later reads.
+    const distinctIds = (field: "accountId" | "categoryId" | "personId") =>
+      Array.from(
+        new Set(
+          validTransactions
+            .map((t: any) => t[field])
+            .filter((id: unknown): id is string => typeof id === "string" && id.length > 0)
+        )
+      );
+
+    const [accountIds, categoryIds, personIds] = [
+      distinctIds("accountId"),
+      distinctIds("categoryId"),
+      distinctIds("personId"),
+    ];
+
+    const [ownedAccounts, ownedCategories, ownedPersons] = await Promise.all([
+      accountIds.length
+        ? Account.findAll({ where: { id: accountIds, userId }, attributes: ["id"] })
+        : [],
+      categoryIds.length
+        ? Category.findAll({ where: { id: categoryIds, userId }, attributes: ["id"] })
+        : [],
+      personIds.length
+        ? Person.findAll({ where: { id: personIds, userId }, attributes: ["id"] })
+        : [],
+    ]);
+
+    const ownedAccountIds = new Set(ownedAccounts.map((a) => a.id));
+    const ownedCategoryIds = new Set(ownedCategories.map((c) => c.id));
+    const ownedPersonIds = new Set(ownedPersons.map((p) => p.id));
+
+    const hasInvalidReference = validTransactions.some(
+      (t: any) =>
+        (t.accountId && !ownedAccountIds.has(t.accountId)) ||
+        (t.categoryId && !ownedCategoryIds.has(t.categoryId)) ||
+        (t.personId && !ownedPersonIds.has(t.personId))
+    );
+    if (hasInvalidReference) {
+      return res.status(400).json({
+        message: "One or more transactions reference an invalid account, category, or person.",
+      });
     }
 
     const createdTransactions = await Transaction.bulkCreate(

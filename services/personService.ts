@@ -2,9 +2,9 @@ import { Person, PersonCreationAttributes } from "../models/person";
 import { Transaction } from "../models";
 import { AppError } from "../utils/AppError";
 
-export const getAllPersons = async () => {
+export const getAllPersons = async (userId: string) => {
   try {
-    const persons = await Person.findAll();
+    const persons = await Person.findAll({ where: { userId } });
 
     return persons;
   } catch (error) {
@@ -15,9 +15,9 @@ export const getAllPersons = async () => {
   }
 };
 
-export const getPersonById = async (id: string) => {
+export const getPersonById = async (id: string, userId: string) => {
   try {
-    const person = await Person.findByPk(id);
+    const person = await Person.findOne({ where: { id, userId } });
     return person;
   } catch (error) {
     throw new Error(
@@ -27,13 +27,22 @@ export const getPersonById = async (id: string) => {
   }
 };
 
-export const createPerson = async (personData: PersonCreationAttributes) => {
+export const createPerson = async (
+  personData: Partial<PersonCreationAttributes>,
+  userId: string
+) => {
   if (!personData.name) {
     throw new AppError("Name is required to create a person.", 400);
   }
 
   try {
-    const person = await Person.create(personData);
+    // `userId` last in the spread so it always wins over anything a client
+    // tried to set in the request body — ownership is server-decided, never
+    // client-supplied.
+    const person = await Person.create({
+      ...personData,
+      userId,
+    } as PersonCreationAttributes);
 
     return person;
   } catch (error) {
@@ -47,15 +56,15 @@ export const createPerson = async (personData: PersonCreationAttributes) => {
   }
 };
 
-export const deletePerson = async (id: string) => {
+export const deletePerson = async (id: string, userId: string) => {
   try {
-    const person = await Person.findByPk(id);
+    const person = await Person.findOne({ where: { id, userId } });
     if (!person) {
       return false;
     }
 
     const referencingTransactions = await Transaction.count({
-      where: { personId: id },
+      where: { personId: id, userId },
     });
     if (referencingTransactions > 0) {
       throw new AppError(
@@ -64,7 +73,7 @@ export const deletePerson = async (id: string) => {
       );
     }
 
-    const result = await Person.destroy({ where: { id } });
+    const result = await Person.destroy({ where: { id, userId } });
 
     return result > 0;
   } catch (error) {

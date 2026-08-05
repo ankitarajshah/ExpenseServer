@@ -4,6 +4,7 @@ import sequelize from "../config/sequelize";
 interface TagAttributes {
   id: string;
   title: string;
+  userId: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -17,6 +18,7 @@ export class Tag
 {
   public id!: string;
   public title!: string;
+  public userId!: string;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
 
@@ -25,6 +27,10 @@ export class Tag
       through: "TransactionTag",
       as: "transactions",
       foreignKey: "tagId",
+    });
+    Tag.belongsTo(models.User, {
+      foreignKey: "userId",
+      as: "user",
     });
   }
 }
@@ -41,7 +47,14 @@ export const initTagModel = (sequelizeInstance: any) => {
       title: {
         type: DataTypes.STRING,
         allowNull: false,
-        unique: true,
+      },
+      userId: {
+        type: DataTypes.UUID,
+        allowNull: false,
+        references: {
+          model: "Users",
+          key: "id",
+        },
       },
     },
     {
@@ -49,6 +62,16 @@ export const initTagModel = (sequelizeInstance: any) => {
       modelName: "Tag",
       tableName: "Tags",
       timestamps: true,
+      // Matches the composite unique index added in
+      // migrations/20260805000003-add-user-id-to-existing-tables.js — tag
+      // titles are unique per user, not globally.
+      indexes: [
+        {
+          unique: true,
+          fields: ["userId", "title"],
+          name: "tags_user_id_title_unique",
+        },
+      ],
     }
   );
 };

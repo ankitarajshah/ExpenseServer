@@ -1,7 +1,10 @@
 import { Router } from "express";
 import * as AccountController from "../controllers/accountController";
+import { authenticate } from "../middlewares/authenticate";
 
 const router = Router();
+
+router.use(authenticate);
 
 router.get("/", AccountController.getAllAccount);
 router.post("/", AccountController.createAccount);

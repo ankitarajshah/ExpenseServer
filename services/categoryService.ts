@@ -36,7 +36,8 @@ const buildHierarchy = (categories: Category[]): CategoryHierarchy[] => {
 };
 
 const computeCategoryLevel = async (
-  parentId: string | null
+  parentId: string | null,
+  userId: string
 ): Promise<number> => {
   if (!parentId) {
     return 1;
@@ -44,7 +45,7 @@ const computeCategoryLevel = async (
 
   const maxLevelRecord = await Category.findAll({
     attributes: [[sequelize.fn("MAX", sequelize.col("level")), "maxLevel"]],
-    where: { parentId },
+    where: { parentId, userId },
   }).then((records) =>
     records.reduce((max, record) => {
       const level = record.get("maxLevel") as number;
@@ -55,9 +56,14 @@ const computeCategoryLevel = async (
   return (maxLevelRecord || 0) + 1;
 };
 
-export const getAllCategories = async (limit?: number, offset?: number) => {
+export const getAllCategories = async (
+  userId: string,
+  limit?: number,
+  offset?: number
+) => {
   try {
     const categories = await Category.findAll({
+      where: { userId },
       include: [{ as: "subcategories", model: Category }],
       limit,
       offset,
@@ -74,11 +80,12 @@ export const getAllCategories = async (limit?: number, offset?: number) => {
 
 export const getCategoryById = async (
   id: string,
+  userId: string,
   includeSubcategories: boolean = false
 ) => {
   try {
     const category = await Category.findOne({
-      where: { id },
+      where: { id, userId },
       include: includeSubcategories
         ? [
             {
@@ -97,9 +104,10 @@ export const getCategoryById = async (
   }
 };
 
-export const findCategoriesWithParent = async () => {
+export const findCategoriesWithParent = async (userId: string) => {
   try {
     return await Category.findAll({
+      where: { userId },
       include: [
         {
           model: Category,
@@ -122,9 +130,10 @@ export const findCategoriesWithParent = async () => {
   }
 };
 
-export const getCategoriesWithSubcategories = async () => {
+export const getCategoriesWithSubcategories = async (userId: string) => {
   try {
     const categories = await Category.findAll({
+      where: { userId },
       attributes: [
         "id",
         "name",
@@ -157,17 +166,21 @@ export const getCategoriesWithSubcategories = async () => {
   }
 };
 
-export const fetchCategoriesWithSubcategoriesRaw = async () => {
+export const fetchCategoriesWithSubcategoriesRaw = async (userId: string) => {
   try {
-    const [results] = await sequelize.query(`
+    const [results] = await sequelize.query(
+      `
       SELECT
           c.id, c.name, c.parentId, c.level, c.createdAt, c.updatedAt,
           sc.id AS subcategory_id, sc.name AS subcategory_name,
           sc.parentId AS subcategory_parentId, sc.level AS subcategory_level,
           sc.createdAt AS subcategory_createdAt, sc.updatedAt AS subcategory_updatedAt
       FROM Categories c
-      LEFT OUTER JOIN Categories sc ON c.id = sc.parentId;
-    `);
+      LEFT OUTER JOIN Categories sc ON c.id = sc.parentId
+      WHERE c.userId = :userId;
+    `,
+      { replacements: { userId } }
+    );
     return results;
   } catch (error) {
     throw new Error(
@@ -177,9 +190,9 @@ export const fetchCategoriesWithSubcategoriesRaw = async () => {
   }
 };
 
-export const getCategoryHierarchy = async () => {
+export const getCategoryHierarchy = async (userId: string) => {
   try {
-    const categories = await Category.findAll({ raw: true });
+    const categories = await Category.findAll({ where: { userId }, raw: true });
     return buildHierarchy(categories);
   } catch (error) {
     throw new Error(
@@ -190,24 +203,32 @@ export const getCategoryHierarchy = async () => {
 };
 
 export const createCategory = async (
-  categoryData: Partial<CategoryCreationAttributes>
+  categoryData: Partial<CategoryCreationAttributes>,
+  userId: string
 ) => {
   if (!categoryData.name) {
     throw new AppError("Name is required to create a category.", 400);
   }
 
   try {
+    // Scoped by userId — a parentId belonging to another tenant is treated
+    // as "doesn't exist" (see the model's beforeCreate hook, which enforces
+    // this same check again at the DB layer as the real guarantee; this
+    // lookup here only decides the new category's level).
     const parentCategory = categoryData.parentId
-      ? await Category.findByPk(categoryData.parentId)
+      ? await Category.findOne({ where: { id: categoryData.parentId, userId } })
       : null;
 
     const level = parentCategory
-      ? await computeCategoryLevel(parentCategory.id)
+      ? await computeCategoryLevel(parentCategory.id, userId)
       : 1;
 
+    // `userId` last so it always wins over anything a client tried to set
+    // in the request body — ownership is server-decided, never client-supplied.
     const category = await Category.create({
       ...categoryData,
       level,
+      userId,
     } as CategoryCreationAttributes);
 
     return category;
@@ -223,7 +244,8 @@ export const createCategory = async (
 };
 
 export const createSubSubCategory = async (
-  subSubCategoryData: Partial<CategoryCreationAttributes>
+  subSubCategoryData: Partial<CategoryCreationAttributes>,
+  userId: string
 ) => {
   if (!subSubCategoryData.name) {
     throw new AppError("Name is required to create a sub-subcategory.", 400);
@@ -231,7 +253,9 @@ export const createSubSubCategory = async (
 
   try {
     const parentSubCategory = subSubCategoryData.parentId
-      ? await Category.findByPk(subSubCategoryData.parentId)
+      ? await Category.findOne({
+          where: { id: subSubCategoryData.parentId, userId },
+        })
       : null;
 
     if (!parentSubCategory) {
@@ -241,11 +265,12 @@ export const createSubSubCategory = async (
       );
     }
 
-    const level = await computeCategoryLevel(parentSubCategory.id);
+    const level = await computeCategoryLevel(parentSubCategory.id, userId);
 
     const subSubCategory = await Category.create({
       ...subSubCategoryData,
       level,
+      userId,
     } as CategoryCreationAttributes);
 
     return subSubCategory;
@@ -262,10 +287,11 @@ export const createSubSubCategory = async (
 
 export const updateCategory = async (
   id: string,
-  categoryData: Partial<CategoryCreationAttributes>
+  categoryData: Partial<CategoryCreationAttributes>,
+  userId: string
 ) => {
   try {
-    const category = await Category.findByPk(id);
+    const category = await Category.findOne({ where: { id, userId } });
 
     if (!category) {
       throw new AppError(`Category with ID ${id} not found.`, 404);
@@ -279,7 +305,9 @@ export const updateCategory = async (
         throw new AppError("A category cannot be its own parent.", 400);
       }
 
-      const parentCategory = await Category.findByPk(categoryData.parentId);
+      const parentCategory = await Category.findOne({
+        where: { id: categoryData.parentId, userId },
+      });
 
       if (!parentCategory) {
         throw new AppError(
@@ -290,7 +318,9 @@ export const updateCategory = async (
 
       // Prevent circular references: walk up the ancestor chain of the
       // proposed new parent and reject if the category being updated is
-      // found among its own ancestors (which would create a cycle).
+      // found among its own ancestors (which would create a cycle). Scoped
+      // by userId at each step for the same cross-tenant-leak reason as
+      // the model hooks.
       const visited = new Set<string>([parentCategory.id]);
       let ancestorId: string | null | undefined = parentCategory.parentId;
       while (ancestorId) {
@@ -305,14 +335,16 @@ export const updateCategory = async (
           break;
         }
         visited.add(ancestorId);
-        const ancestor: Category | null = await Category.findByPk(ancestorId);
+        const ancestor: Category | null = await Category.findOne({
+          where: { id: ancestorId, userId },
+        });
         if (!ancestor) {
           break;
         }
         ancestorId = ancestor.parentId;
       }
 
-      const newLevel = await computeCategoryLevel(categoryData.parentId);
+      const newLevel = await computeCategoryLevel(categoryData.parentId, userId);
       categoryData.level = newLevel;
     }
 
@@ -329,9 +361,10 @@ export const updateCategory = async (
   }
 };
 
-export const deleteCategory = async (id: string) => {
+export const deleteCategory = async (id: string, userId: string) => {
   try {
-    const category = await Category.findByPk(id, {
+    const category = await Category.findOne({
+      where: { id, userId },
       include: [{ model: Category, as: "subcategories" }],
     });
 
@@ -340,7 +373,7 @@ export const deleteCategory = async (id: string) => {
     }
 
     const referencingTransactions = await Transaction.count({
-      where: { categoryId: id },
+      where: { categoryId: id, userId },
     });
     if (referencingTransactions > 0) {
       throw new AppError(

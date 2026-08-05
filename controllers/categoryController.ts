@@ -2,9 +2,9 @@ import { Request, Response } from "express";
 import * as CategoryService from "../services/categoryService";
 import { Category } from "../models";
 import { AppError } from "../utils/AppError";
-const validateParentCategory = async (parentId: string) => {
+const validateParentCategory = async (parentId: string, userId: string) => {
   if (parentId) {
-    const parentCategory = await CategoryService.getCategoryById(parentId);
+    const parentCategory = await CategoryService.getCategoryById(parentId, userId);
     if (!parentCategory) {
       throw new AppError("Parent category not found.", 400);
     }
@@ -13,7 +13,7 @@ const validateParentCategory = async (parentId: string) => {
 
 export const getAllCategories = async (req: Request, res: Response) => {
   try {
-    const categories = await CategoryService.getAllCategories();
+    const categories = await CategoryService.getAllCategories(req.user!.id);
     res.status(200).json(categories);
   } catch (error) {
     console.error("Error fetching categories:", error);
@@ -25,7 +25,7 @@ export const getAllCategories = async (req: Request, res: Response) => {
 
 export const fetchCategories = async (req: Request, res: Response) => {
   try {
-    const categories = await CategoryService.getCategoriesWithSubcategories();
+    const categories = await CategoryService.getCategoriesWithSubcategories(req.user!.id);
     res.json(categories);
   } catch (error) {
     console.error("Error fetching categories:", error);
@@ -39,7 +39,7 @@ export const getCategoryById = async (req: Request, res: Response) => {
     if (!id) {
       return res.status(400).json({ message: "Category ID is required." });
     }
-    const category = await CategoryService.getCategoryById(id);
+    const category = await CategoryService.getCategoryById(id, req.user!.id);
     if (!category) {
       return res.status(404).json({ message: "Category not found." });
     }
@@ -53,7 +53,7 @@ export const getCategoryById = async (req: Request, res: Response) => {
 
 export const getHierarchy = async (req: Request, res: Response) => {
   try {
-    const hierarchy = await CategoryService.getCategoryHierarchy();
+    const hierarchy = await CategoryService.getCategoryHierarchy(req.user!.id);
     res.status(200).json(hierarchy);
   } catch (error) {
     console.error("Error fetching category hierarchy:", error);
@@ -64,6 +64,7 @@ export const getHierarchy = async (req: Request, res: Response) => {
 export const createCategory = async (req: Request, res: Response) => {
   try {
     const { name, parentId } = req.body;
+    const userId = req.user!.id;
 
     if (!name || typeof name !== "string") {
       return res
@@ -77,9 +78,9 @@ export const createCategory = async (req: Request, res: Response) => {
         .json({ message: "Parent ID must be a valid UUID string." });
     }
 
-    await validateParentCategory(parentId);
+    await validateParentCategory(parentId, userId);
 
-    const category = await CategoryService.createCategory({ name, parentId });
+    const category = await CategoryService.createCategory({ name, parentId }, userId);
     res.status(201).json(category);
   } catch (error) {
     if (error instanceof AppError) {
@@ -92,13 +93,13 @@ export const createCategory = async (req: Request, res: Response) => {
   }
 };
 
-export const getCategoriesByParentId = async (parentId: string) => {
+export const getCategoriesByParentId = async (parentId: string, userId: string) => {
   // A parent with zero children is a perfectly valid, common state (e.g. a
   // freshly-created leaf category) — not an error. This used to throw
   // whenever the result set was empty, which the caller's catch turned into
   // a 500 for what should have been a plain `200 []`.
   return Category.findAll({
-    where: { parentId },
+    where: { parentId, userId },
     include: [
       {
         model: Category,
@@ -113,6 +114,7 @@ export const updateCategory = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { name, parentId } = req.body;
+    const userId = req.user!.id;
 
     if (!id) {
       return res.status(400).json({ message: "Category ID is required." });
@@ -130,11 +132,12 @@ export const updateCategory = async (req: Request, res: Response) => {
         .json({ message: "Parent ID must be a valid UUID string." });
     }
 
-    await validateParentCategory(parentId);
-    const updatedCategory = await CategoryService.updateCategory(id, {
-      name,
-      parentId,
-    });
+    await validateParentCategory(parentId, userId);
+    const updatedCategory = await CategoryService.updateCategory(
+      id,
+      { name, parentId },
+      userId
+    );
 
     if (!updatedCategory) {
       return res.status(404).json({ message: "Category not found." });
@@ -155,18 +158,20 @@ export const updateCategory = async (req: Request, res: Response) => {
 export const deleteCategory = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    const userId = req.user!.id;
 
     if (!id) {
       return res.status(400).json({ message: "Category ID is required." });
     }
 
-    const category = await CategoryService.getCategoryById(id);
+    const category = await CategoryService.getCategoryById(id, userId);
     if (!category) {
       return res.status(404).json({ message: "Category not found." });
     }
 
     const categoryWithSubcategories = await CategoryService.getCategoryById(
       id,
+      userId,
       true
     );
     if (
@@ -179,7 +184,7 @@ export const deleteCategory = async (req: Request, res: Response) => {
       });
     }
 
-    await CategoryService.deleteCategory(id);
+    await CategoryService.deleteCategory(id, userId);
 
     res.status(200).json({ message: "Category deleted successfully." });
   } catch (error) {

@@ -1,8 +1,10 @@
 import { Router } from "express";
 import * as TransactionController from "../controllers/transactionController";
+import { authenticate } from "../middlewares/authenticate";
 
 const router = Router();
 
+router.use(authenticate);
 
 router.get("/", TransactionController.getTransactions);
 router.post("/", TransactionController.createTransaction);

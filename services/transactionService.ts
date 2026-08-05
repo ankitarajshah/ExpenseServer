@@ -26,17 +26,20 @@ interface GetTransactionsParams {
   query?: string;
 }
 
-export const createTransaction = async (transactionData: {
-  title: string;
-  date: string;
-  amount?: number | null;
-  categoryId?: string;
-  personId?: string | null;
-  transactionType?: string | null;
-  tags?: string[];
-  accountId?: string;
-  status: "completed" | "pending" | "later";
-}) => {
+export const createTransaction = async (
+  transactionData: {
+    title: string;
+    date: string;
+    amount?: number | null;
+    categoryId?: string;
+    personId?: string | null;
+    transactionType?: string | null;
+    tags?: string[];
+    accountId?: string;
+    status: "completed" | "pending" | "later";
+  },
+  userId: string
+) => {
   const {
     title,
     amount,
@@ -68,6 +71,7 @@ export const createTransaction = async (transactionData: {
         accountId: accountIdString,
         categoryId,
         personId: personId ?? undefined,
+        userId,
       },
       { transaction: t }
     );
@@ -82,7 +86,7 @@ export const createTransaction = async (transactionData: {
         };
       });
 
-      await upsertTransactionTag(newTransaction.id, tagData, t);
+      await upsertTransactionTag(newTransaction.id, tagData, userId, t);
     }
 
     return newTransaction;
@@ -95,14 +99,16 @@ export const getTransactions = async ({
   size,
   status,
   order,
+  userId,
 }: {
   query?: string;
   page: number;
   size: number;
   status?: string;
   order: [string, "ASC" | "DESC"];
+  userId: string;
 }) => {
-  const filters: any = {};
+  const filters: any = { userId };
 
   if (query) {
     const conditions = query
@@ -240,7 +246,7 @@ export const getTransactions = async ({
   };
 };
 
-export const getTransactionById = async (transactionId: string) => {
+export const getTransactionById = async (transactionId: string, userId: string) => {
   try {
     // Returning null (not throwing) for "not found" lets every caller's
     // existing `if (!transaction) return 404` check actually run — this
@@ -248,7 +254,8 @@ export const getTransactionById = async (transactionId: string) => {
     // lookup of a nonexistent ID surfaced as a 500 everywhere this is
     // called (getTransactionById route, and the existence checks inside
     // updateTransaction/updateTransaction's controller).
-    return await Transaction.findByPk(transactionId, {
+    return await Transaction.findOne({
+      where: { id: transactionId, userId },
       include: [
         { model: Category, as: "category" },
         { model: Person, as: "person" },
@@ -271,16 +278,19 @@ export const getTransactionById = async (transactionId: string) => {
 
 export const updateTransaction = async (
   transactionId: string,
-  updateData: UpdateTransactionData
+  updateData: UpdateTransactionData,
+  userId: string
 ): Promise<number> => {
   try {
-    const transaction = await Transaction.findByPk(transactionId);
+    const transaction = await Transaction.findOne({
+      where: { id: transactionId, userId },
+    });
     if (!transaction) {
       throw new Error(`Transaction with ID ${transactionId} not found`);
     }
     if (updateData.categoryId) {
       const categoryId = updateData.categoryId;
-      const category = await Category.findByPk(categoryId);
+      const category = await Category.findOne({ where: { id: categoryId, userId } });
       if (!category) {
         throw new Error(`Category with ID ${categoryId} not found`);
       }
@@ -326,7 +336,7 @@ export const updateTransaction = async (
     // is told the whole update failed.
     const updatedCount = await sequelize.transaction(async (t) => {
       const [count] = await Transaction.update(updatedData, {
-        where: { id: transactionId },
+        where: { id: transactionId, userId },
         transaction: t,
       });
 
@@ -340,7 +350,7 @@ export const updateTransaction = async (
           };
         });
 
-        await upsertTransactionTag(transactionId, tagData, t);
+        await upsertTransactionTag(transactionId, tagData, userId, t);
       }
 
       return count;
@@ -359,24 +369,26 @@ export const updateTransaction = async (
 // The tag picker sends a "new" tag whenever the user types a title instead
 // of selecting an existing option from the dropdown — but nothing stops
 // that typed title from exactly matching a tag that already exists. Tag.title
-// is unique, so a blind Tag.create() there throws. findOrCreate reuses the
-// existing tag in that case instead of crashing; the extra catch handles the
-// narrow race where two concurrent requests both miss the initial lookup and
-// both attempt to create the same new title.
+// is unique per-user, so a blind Tag.create() there throws for a repeat
+// title. findOrCreate reuses the existing tag in that case instead of
+// crashing; the extra catch handles the narrow race where two concurrent
+// requests both miss the initial lookup and both attempt to create the
+// same new title.
 const findOrCreateTagId = async (
   title: string,
+  userId: string,
   t: SequelizeTransaction
 ): Promise<string> => {
   try {
     const [tag] = await Tag.findOrCreate({
-      where: { title },
-      defaults: { title },
+      where: { title, userId },
+      defaults: { title, userId },
       transaction: t,
     });
     return tag.id;
   } catch (error) {
     if (error instanceof UniqueConstraintError) {
-      const existing = await Tag.findOne({ where: { title }, transaction: t });
+      const existing = await Tag.findOne({ where: { title, userId }, transaction: t });
       if (existing) {
         return existing.id;
       }
@@ -389,22 +401,37 @@ const findOrCreateTagId = async (
 export const upsertTransactionTag = async (
   transactionId: string,
   tagData: Array<{ id?: string; name?: string }>,
+  userId: string,
   existingTransaction?: SequelizeTransaction
 ): Promise<void> => {
   const run = async (t: SequelizeTransaction) => {
-    const existingTags = tagData.filter((tag) => tag.id);
+    const existingTagRefs = tagData.filter((tag) => tag.id);
     const newTagsData = tagData.filter((tag) => !tag.id);
 
     const newTags = await Promise.all(
-      newTagsData.map((tag) => findOrCreateTagId(tag.name ?? "", t))
+      newTagsData.map((tag) => findOrCreateTagId(tag.name ?? "", userId, t))
     );
 
-    const allTagIds = [
-      ...existingTags
-        .map((tag) => tag.id!)
-        .filter((id) => id !== undefined),
-      ...newTags,
-    ];
+    const candidateExistingIds = existingTagRefs
+      .map((tag) => tag.id!)
+      .filter((id) => id !== undefined);
+
+    // Verify every "existing" tag id actually belongs to this user before
+    // linking it to the transaction — without this, a client could attach
+    // another tenant's tag by id, guessed or reused from elsewhere.
+    // Non-matching ids are silently dropped rather than rejecting the whole
+    // save, matching how this code already tolerates malformed tag entries.
+    const verifiedExistingIds =
+      candidateExistingIds.length > 0
+        ? (
+            await Tag.findAll({
+              where: { id: candidateExistingIds, userId },
+              transaction: t,
+            })
+          ).map((tag) => tag.id)
+        : [];
+
+    const allTagIds = [...verifiedExistingIds, ...newTags];
 
     await TransactionTag.destroy({
       where: { transactionId },
@@ -440,10 +467,13 @@ export const upsertTransactionTag = async (
 };
 
 export const deleteTransaction = async (
-  transactionId: string
+  transactionId: string,
+  userId: string
 ): Promise<{ success: boolean }> => {
   try {
-    const transaction = await Transaction.findByPk(transactionId);
+    const transaction = await Transaction.findOne({
+      where: { id: transactionId, userId },
+    });
 
     if (!transaction) {
       console.error(`Transaction with ID ${transactionId} not found`);
@@ -451,7 +481,7 @@ export const deleteTransaction = async (
     }
 
     const deletedCount = await Transaction.destroy({
-      where: { id: transactionId },
+      where: { id: transactionId, userId },
     });
     return { success: deletedCount > 0 };
   } catch (error) {

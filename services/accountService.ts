@@ -1,10 +1,11 @@
+import { UniqueConstraintError } from "sequelize";
 import { Account } from "../models/account";
 import { Transaction } from "../models";
 import { AppError } from "../utils/AppError";
 
-export const getAllAccounts = async () => {
+export const getAllAccounts = async (userId: string) => {
   try {
-    const accounts = await Account.findAll();
+    const accounts = await Account.findAll({ where: { userId } });
     return accounts;
   } catch (error) {
     throw new Error(
@@ -14,7 +15,7 @@ export const getAllAccounts = async () => {
   }
 };
 
-export const createAccount = async (name: string, accNumber: string) => {
+export const createAccount = async (name: string, accNumber: string, userId: string) => {
   if (!name || !accNumber) {
     throw new AppError("Name and account number are required.", 400);
   }
@@ -23,11 +24,15 @@ export const createAccount = async (name: string, accNumber: string) => {
     const newAccount = await Account.create({
       name,
       accNumber,
+      userId,
     });
     return newAccount;
   } catch (error) {
     if (error instanceof AppError) {
       throw error;
+    }
+    if (error instanceof UniqueConstraintError) {
+      throw new AppError("You already have an account with this number.", 400);
     }
     throw new Error(
       "Error creating account: " +
@@ -36,10 +41,10 @@ export const createAccount = async (name: string, accNumber: string) => {
   }
 };
 
-export const getAccountById = async (accountId: string) => {
+export const getAccountById = async (accountId: string, userId: string) => {
   try {
     const account = await Account.findOne({
-      where: { id: accountId },
+      where: { id: accountId, userId },
     });
     return account;
   } catch (error) {
@@ -48,10 +53,10 @@ export const getAccountById = async (accountId: string) => {
   }
 };
 
-export const deleteAccount = async (id: string) => {
+export const deleteAccount = async (id: string, userId: string) => {
   try {
     const referencingTransactions = await Transaction.count({
-      where: { accountId: id },
+      where: { accountId: id, userId },
     });
     if (referencingTransactions > 0) {
       throw new AppError(
@@ -60,7 +65,7 @@ export const deleteAccount = async (id: string) => {
       );
     }
 
-    const result = await Account.destroy({ where: { id } });
+    const result = await Account.destroy({ where: { id, userId } });
     return result;
   } catch (error) {
     if (error instanceof AppError) {

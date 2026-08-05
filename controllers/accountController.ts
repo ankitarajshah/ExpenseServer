@@ -5,7 +5,7 @@ import { AppError } from "../utils/AppError";
 
 export const getAllAccount = async (req: Request, res: Response) => {
   try {
-    const accounts = await AccountService.getAllAccounts();
+    const accounts = await AccountService.getAllAccounts(req.user!.id);
     res.status(200).json(accounts);
   } catch (error: unknown) {
     if (error instanceof Error) {
@@ -19,7 +19,7 @@ export const getAllAccount = async (req: Request, res: Response) => {
 export const createAccount = async (req: Request, res: Response) => {
   try {
     const { name, accNumber } = req.body;
-    const account = await AccountService.createAccount(name, accNumber);
+    const account = await AccountService.createAccount(name, accNumber, req.user!.id);
     return res.status(201).json(account);
   } catch (error: unknown) {
     if (error instanceof AppError) {
@@ -34,7 +34,7 @@ export const createAccount = async (req: Request, res: Response) => {
 export const getAccountById = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const account = await AccountService.getAccountById(id);
+    const account = await AccountService.getAccountById(id, req.user!.id);
     if (!account) {
       return res.status(404).json({ message: "Account not found." });
     }
@@ -49,7 +49,7 @@ export const getAccountById = async (req: Request, res: Response) => {
 export const deleteAccount = async (req: Request, res: Response) => {
   const { id } = req.params;
   try {
-    const result = await AccountService.deleteAccount(id);
+    const result = await AccountService.deleteAccount(id, req.user!.id);
     if (result) {
       res.status(204).send();
     } else {

@@ -5,7 +5,7 @@ import { AppError } from "../utils/AppError";
 export const createTag = async (req: Request, res: Response) => {
   try {
     const tagData = req.body;
-    const tag = await TagService.createTag(tagData);
+    const tag = await TagService.createTag(tagData, req.user!.id);
     res.status(201).json(tag);
   } catch (error) {
     if (error instanceof AppError) {
@@ -17,7 +17,7 @@ export const createTag = async (req: Request, res: Response) => {
 
 export const getTags = async (req: Request, res: Response) => {
   try {
-    const tags = await TagService.getAllTags();
+    const tags = await TagService.getAllTags(req.user!.id);
     res.status(200).json(tags);
   } catch (error) {
     res.status(500).json({ message: (error as Error).message });
@@ -27,7 +27,7 @@ export const getTags = async (req: Request, res: Response) => {
 export const getTagById = async (req: Request, res: Response) => {
   try {
     const tagId = req.params.id;
-    const tag = await TagService.getTagById(tagId);
+    const tag = await TagService.getTagById(tagId, req.user!.id);
     if (!tag) {
       return res.status(404).json({ message: "Tag not found" });
     }
@@ -41,7 +41,7 @@ export const updateTag = async (req: Request, res: Response) => {
   try {
     const tagId = req.params.id;
     const tagData = req.body;
-    const updatedTag = await TagService.updateTag(tagId, tagData);
+    const updatedTag = await TagService.updateTag(tagId, tagData, req.user!.id);
     if (!updatedTag) {
       return res.status(404).json({ message: "Tag not found" });
     }
@@ -54,7 +54,7 @@ export const updateTag = async (req: Request, res: Response) => {
 export const deleteTag = async (req: Request, res: Response) => {
   try {
     const tagId = req.params.id;
-    const deletedTag = await TagService.deleteTag(tagId);
+    const deletedTag = await TagService.deleteTag(tagId, req.user!.id);
     if (!deletedTag) {
       return res.status(404).json({ message: "Tag not found" });
     }

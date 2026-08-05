@@ -3,17 +3,23 @@ import { TagCreationAttributes } from "../models/tag";
 import { AppError } from "../utils/AppError";
 
 export const createTag = async (
-  tagData: Partial<TagCreationAttributes>
+  tagData: Partial<TagCreationAttributes>,
+  userId: string
 ): Promise<Tag> => {
   if (!tagData.title) {
     throw new AppError("Tag title is required.", 400);
   }
 
   try {
-    const tag = await Tag.create(tagData as TagCreationAttributes);
+    // `userId` last so it always wins over anything a client tried to set
+    // in the request body — ownership is server-decided, never client-supplied.
+    const tag = await Tag.create({ ...tagData, userId } as TagCreationAttributes);
 
     return tag;
   } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
+    }
     console.error(
       `Error creating tag: ${
         error instanceof Error ? error.message : "Unknown error"
@@ -27,9 +33,9 @@ export const createTag = async (
   }
 };
 
-export const getAllTags = async (): Promise<Tag[]> => {
+export const getAllTags = async (userId: string): Promise<Tag[]> => {
   try {
-    const tags = await Tag.findAll();
+    const tags = await Tag.findAll({ where: { userId } });
 
     return tags;
   } catch (error) {
@@ -46,9 +52,9 @@ export const getAllTags = async (): Promise<Tag[]> => {
   }
 };
 
-export const getTagById = async (tagId: string): Promise<Tag | null> => {
+export const getTagById = async (tagId: string, userId: string): Promise<Tag | null> => {
   try {
-    const tag = await Tag.findOne({ where: { id: tagId } });
+    const tag = await Tag.findOne({ where: { id: tagId, userId } });
     if (tag) {
     } else {
       console.warn(`Tag with ID ${tagId} not found.`);
@@ -70,14 +76,15 @@ export const getTagById = async (tagId: string): Promise<Tag | null> => {
 
 export const updateTag = async (
   tagId: string,
-  tagData: Partial<TagCreationAttributes>
+  tagData: Partial<TagCreationAttributes>,
+  userId: string
 ): Promise<Tag | null> => {
   try {
     const [updated] = await Tag.update(tagData, {
-      where: { id: tagId },
+      where: { id: tagId, userId },
     });
     if (updated) {
-      const updatedTag = await Tag.findOne({ where: { id: tagId } });
+      const updatedTag = await Tag.findOne({ where: { id: tagId, userId } });
 
       return updatedTag;
     }
@@ -97,10 +104,10 @@ export const updateTag = async (
   }
 };
 
-export const deleteTag = async (tagId: string): Promise<boolean> => {
+export const deleteTag = async (tagId: string, userId: string): Promise<boolean> => {
   try {
     const deleted = await Tag.destroy({
-      where: { id: tagId },
+      where: { id: tagId, userId },
     });
     if (deleted > 0) {
       return true;

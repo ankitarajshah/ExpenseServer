@@ -6,6 +6,7 @@ interface AccountAttributes {
   id: string;
   name: string;
   accNumber: string;
+  userId: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -20,6 +21,7 @@ export class Account
   public id!: string;
   public name!: string;
   public accNumber!: string;
+  public userId!: string;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
 
@@ -27,6 +29,10 @@ export class Account
     Account.hasMany(models.Transaction, {
       foreignKey: "accountId",
       as: "transactions",
+    });
+    Account.belongsTo(models.User, {
+      foreignKey: "userId",
+      as: "user",
     });
   }
 }
@@ -47,7 +53,14 @@ export const initAccountModel = (sequelizeInstance: any) => {
       accNumber: {
         type: DataTypes.STRING,
         allowNull: false,
-        unique: true,
+      },
+      userId: {
+        type: DataTypes.UUID,
+        allowNull: false,
+        references: {
+          model: "Users",
+          key: "id",
+        },
       },
     },
     {
@@ -55,6 +68,16 @@ export const initAccountModel = (sequelizeInstance: any) => {
       modelName: "Account",
       tableName: "Accounts",
       timestamps: true,
+      // Matches the composite unique index added in
+      // migrations/20260805000005-scope-account-number-per-user.js —
+      // account numbers are unique per user, not globally.
+      indexes: [
+        {
+          unique: true,
+          fields: ["userId", "accNumber"],
+          name: "accounts_user_id_acc_number_unique",
+        },
+      ],
     }
   );
 };

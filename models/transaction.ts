@@ -15,6 +15,7 @@ interface TransactionAttributes {
   categoryId?: string;
   accountId?: string;
   personId?: string;
+  userId: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -40,6 +41,7 @@ class Transaction
   public categoryId?: string;
   public accountId?: string;
   public personId?: string;
+  public userId!: string;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
 
@@ -60,6 +62,10 @@ class Transaction
       through: "TransactionTag",
       as: "tags",
       foreignKey: "transactionId",
+    });
+    Transaction.belongsTo(models.User, {
+      foreignKey: "userId",
+      as: "user",
     });
   }
 
@@ -130,6 +136,14 @@ const initTransactionModel = (sequelizeInstance: any) => {
         allowNull: true,
         references: {
           model: "Person",
+          key: "id",
+        },
+      },
+      userId: {
+        type: DataTypes.UUID,
+        allowNull: false,
+        references: {
+          model: "Users",
           key: "id",
         },
       },

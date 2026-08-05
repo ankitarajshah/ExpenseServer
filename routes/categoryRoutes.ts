@@ -3,6 +3,9 @@ import { Router } from "express";
 const router = Router();
 
 import * as CategoryController from "../controllers/categoryController";
+import { authenticate } from "../middlewares/authenticate";
+
+router.use(authenticate);
 
 router.get("/hierarchy", CategoryController.getHierarchy);
 
@@ -13,7 +16,8 @@ router.get("/parent/:parentId", async (req, res) => {
   try {
     const parentId = req.params.parentId;
     const categories = await CategoryController.getCategoriesByParentId(
-      parentId
+      parentId,
+      req.user!.id
     );
     res.json(categories);
   } catch (error) {

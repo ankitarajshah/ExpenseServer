@@ -5,6 +5,7 @@ import sequelize from "../config/sequelize";
 interface PersonAttributes {
   id: string;
   name: string;
+  userId: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -18,6 +19,7 @@ export class Person
 {
   public id!: string;
   public name!: string;
+  public userId!: string;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
 
@@ -25,6 +27,10 @@ export class Person
     Person.hasMany(models.Transaction, {
       foreignKey: "personId",
       as: "transactions",
+    });
+    Person.belongsTo(models.User, {
+      foreignKey: "userId",
+      as: "user",
     });
   }
 }
@@ -41,6 +47,14 @@ export const initPersonModel = (sequelizeInstance: any) => {
       name: {
         type: DataTypes.STRING,
         allowNull: false,
+      },
+      userId: {
+        type: DataTypes.UUID,
+        allowNull: false,
+        references: {
+          model: "Users",
+          key: "id",
+        },
       },
     },
     {
