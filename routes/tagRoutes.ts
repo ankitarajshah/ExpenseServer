@@ -1,5 +1,5 @@
 import express from "express";
-import TagController from "../controllers/tagController";
+import * as TagController from "../controllers/tagController";
 
 const router = express.Router();
 

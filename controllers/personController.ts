@@ -1,53 +1,53 @@
 import { Request, Response } from "express";
-import { PersonService } from "../services/personService";
+import * as PersonService from "../services/personService";
 import { AppError } from "../utils/AppError";
 
-export class PersonController {
-  static async getAllPerson(req: Request, res: Response) {
-    try {
-      const persons = await PersonService.getAllPersons();
+export const getAllPerson = async (req: Request, res: Response) => {
+  try {
+    const persons = await PersonService.getAllPersons();
 
-      res.status(200).json(persons);
-    } catch (error: unknown) {
-      if (error instanceof Error) {
-        res.status(500).json({ message: error.message });
-      } else {
-        res.status(500).json({ message: "An unknown error occurred." });
-      }
+    res.status(200).json(persons);
+  } catch (error: unknown) {
+    if (error instanceof Error) {
+      res.status(500).json({ message: error.message });
+    } else {
+      res.status(500).json({ message: "An unknown error occurred." });
     }
   }
+};
 
-  static async createPerson(req: Request, res: Response) {
-    try {
-      const personData = req.body;
-      const newPerson = await PersonService.createPerson(personData);
-      res.status(201).json(newPerson);
-    } catch (error: unknown) {
-      if (error instanceof Error) {
-        res.status(500).json({ message: error.message });
-      } else {
-        res.status(500).json({ message: "An unknown error occurred." });
-      }
+export const createPerson = async (req: Request, res: Response) => {
+  try {
+    const personData = req.body;
+    const newPerson = await PersonService.createPerson(personData);
+    res.status(201).json(newPerson);
+  } catch (error: unknown) {
+    if (error instanceof AppError) {
+      res.status(error.statusCode).json({ message: error.message });
+    } else if (error instanceof Error) {
+      res.status(500).json({ message: error.message });
+    } else {
+      res.status(500).json({ message: "An unknown error occurred." });
     }
   }
+};
 
-  static async deletePerson(req: Request, res: Response) {
-    const { id } = req.params;
-    try {
-      const result = await PersonService.deletePerson(id);
-      if (result) {
-        res.status(204).send();
-      } else {
-        res.status(404).json({ message: "Person not found" });
-      }
-    } catch (error: unknown) {
-      if (error instanceof AppError) {
-        res.status(error.statusCode).json({ message: error.message });
-      } else if (error instanceof Error) {
-        res.status(500).json({ message: error.message });
-      } else {
-        res.status(500).json({ message: "An unknown error occurred." });
-      }
+export const deletePerson = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  try {
+    const result = await PersonService.deletePerson(id);
+    if (result) {
+      res.status(204).send();
+    } else {
+      res.status(404).json({ message: "Person not found" });
+    }
+  } catch (error: unknown) {
+    if (error instanceof AppError) {
+      res.status(error.statusCode).json({ message: error.message });
+    } else if (error instanceof Error) {
+      res.status(500).json({ message: error.message });
+    } else {
+      res.status(500).json({ message: "An unknown error occurred." });
     }
   }
-}
+};

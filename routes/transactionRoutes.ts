@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { TransactionController } from "../controllers/transactionController";
+import * as TransactionController from "../controllers/transactionController";
 
 const router = Router();
 

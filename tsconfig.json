@@ -107,5 +107,14 @@
     // "skipDefaultLibCheck": true,                      /* Skip type checking .d.ts files that are included with TypeScript. */
     "skipLibCheck": true /* Skip type checking all .d.ts files. */
   },
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules"],
+  "include": ["**/*.ts", "types/**/*.d.ts"],
+  "ts-node": {
+    // ts-node doesn't load tsconfig's "include" by default (a perf
+    // optimization) — without this, standalone ambient declaration files
+    // (types/express/index.d.ts, which augments Express's Request type and
+    // is never imported by anything) are silently invisible to it, even
+    // though plain `tsc` picks them up fine.
+    "files": true
+  }
 }

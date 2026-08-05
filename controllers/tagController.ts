@@ -1,64 +1,65 @@
 import { Request, Response } from "express";
-import TagService from "../services/tagService";
-class TagController {
-  static async createTag(req: Request, res: Response) {
-    try {
-      const tagData = req.body;
-      const tag = await TagService.createTag(tagData);
-      res.status(201).json(tag);
-    } catch (error) {
-      res.status(500).json({ message: (error as Error).message });
-    }
-  }
+import * as TagService from "../services/tagService";
+import { AppError } from "../utils/AppError";
 
-  static async getTags(req: Request, res: Response) {
-    try {
-      const tags = await TagService.getAllTags();
-      res.status(200).json(tags);
-    } catch (error) {
-      res.status(500).json({ message: (error as Error).message });
+export const createTag = async (req: Request, res: Response) => {
+  try {
+    const tagData = req.body;
+    const tag = await TagService.createTag(tagData);
+    res.status(201).json(tag);
+  } catch (error) {
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({ message: error.message });
     }
+    res.status(500).json({ message: (error as Error).message });
   }
+};
 
-  static async getTagById(req: Request, res: Response) {
-    try {
-      const tagId = req.params.id;
-      const tag = await TagService.getTagById(tagId);
-      if (!tag) {
-        return res.status(404).json({ message: "Tag not found" });
-      }
-      res.status(200).json(tag);
-    } catch (error) {
-      res.status(500).json({ message: (error as Error).message });
+export const getTags = async (req: Request, res: Response) => {
+  try {
+    const tags = await TagService.getAllTags();
+    res.status(200).json(tags);
+  } catch (error) {
+    res.status(500).json({ message: (error as Error).message });
+  }
+};
+
+export const getTagById = async (req: Request, res: Response) => {
+  try {
+    const tagId = req.params.id;
+    const tag = await TagService.getTagById(tagId);
+    if (!tag) {
+      return res.status(404).json({ message: "Tag not found" });
     }
+    res.status(200).json(tag);
+  } catch (error) {
+    res.status(500).json({ message: (error as Error).message });
   }
+};
 
-  static async updateTag(req: Request, res: Response) {
-    try {
-      const tagId = req.params.id;
-      const tagData = req.body;
-      const updatedTag = await TagService.updateTag(tagId, tagData);
-      if (!updatedTag) {
-        return res.status(404).json({ message: "Tag not found" });
-      }
-      res.status(200).json(updatedTag);
-    } catch (error) {
-      res.status(500).json({ message: (error as Error).message });
+export const updateTag = async (req: Request, res: Response) => {
+  try {
+    const tagId = req.params.id;
+    const tagData = req.body;
+    const updatedTag = await TagService.updateTag(tagId, tagData);
+    if (!updatedTag) {
+      return res.status(404).json({ message: "Tag not found" });
     }
+    res.status(200).json(updatedTag);
+  } catch (error) {
+    res.status(500).json({ message: (error as Error).message });
   }
+};
 
-  static async deleteTag(req: Request, res: Response) {
-    try {
-      const tagId = req.params.id;
-      const deletedTag = await TagService.deleteTag(tagId);
-      if (!deletedTag) {
-        return res.status(404).json({ message: "Tag not found" });
-      }
-      res.status(204).send(); 
-    } catch (error) {
-      res.status(500).json({ message: (error as Error).message });
+export const deleteTag = async (req: Request, res: Response) => {
+  try {
+    const tagId = req.params.id;
+    const deletedTag = await TagService.deleteTag(tagId);
+    if (!deletedTag) {
+      return res.status(404).json({ message: "Tag not found" });
     }
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ message: (error as Error).message });
   }
-}
-
-export default TagController;
+};

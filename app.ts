@@ -1,6 +1,7 @@
 import express, { Express, Request, Response } from "express";
 import helmet from "helmet";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import sequelize from "./config/sequelize";
 
 import { initModels } from "./models/index";
@@ -9,6 +10,7 @@ import personRoutes from "./routes/personRoutes";
 import accountRoutes from "./routes/accountRoutes";
 import transactionRoutes from "./routes/transactionRoutes";
 import tagRoutes from "./routes/tagRoutes";
+import authRoutes from "./routes/authRoutes";
 
 import { requestLogger } from "./middlewares/requestLogger";
 import { apiLimiter } from "./middlewares/rateLimiter";
@@ -19,9 +21,27 @@ import { logger } from "./utils/logger";
 const app: Express = express();
 initModels(sequelize);
 
+if (process.env.NODE_ENV === "production") {
+  // Deployed behind a reverse proxy (nginx/load balancer). Without this,
+  // express-rate-limit and req.ip both key off the proxy's own IP instead
+  // of the real client's X-Forwarded-For — collapsing the auth rate limiter
+  // into a single site-wide counter (a self-inflicted DoS) and corrupting
+  // the ipAddress recorded against each session.
+  app.set("trust proxy", 1);
+}
+
 app.use(helmet());
-app.use(cors());
+// A wildcard origin (the previous `cors()` default) cannot be combined with
+// credentials — browsers silently refuse to send/accept cookies to a
+// wildcard-CORS response, which would break the refresh-token cookie flow.
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || "http://localhost:3000",
+    credentials: true,
+  })
+);
 app.use(express.json());
+app.use(cookieParser());
 app.use(requestLogger);
 app.use("/api", apiLimiter);
 
@@ -57,6 +77,7 @@ const syncDatabase = async () => {
   }
 };
 
+app.use("/api/auth", authRoutes);
 app.use("/api/tags", tagRoutes);
 app.use("/api/persons", personRoutes);
 app.use("/api/accounts", accountRoutes);
@@ -75,6 +96,15 @@ const startServer = async () => {
   });
 };
 
-startServer().catch((err) => {
-  logger.error("Failed to start the server", { error: err });
-});
+// Only auto-start when this file is run directly (`nodemon app.ts`, `node
+// dist/app.js`) — not when it's `require`'d/imported as a module, which is
+// exactly what supertest does in tests (it wants the bare Express app to
+// attach its own ephemeral listener to, not a real server already bound to
+// the configured PORT).
+if (require.main === module) {
+  startServer().catch((err) => {
+    logger.error("Failed to start the server", { error: err });
+  });
+}
+
+export default app;

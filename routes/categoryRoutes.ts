@@ -2,7 +2,7 @@ import { Router } from "express";
 
 const router = Router();
 
-import { CategoryController } from "../controllers/categoryController";
+import * as CategoryController from "../controllers/categoryController";
 
 router.get("/hierarchy", CategoryController.getHierarchy);
 
