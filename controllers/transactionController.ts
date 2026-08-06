@@ -3,6 +3,7 @@ import * as TransactionService from "../services/transactionService";
 import * as CategoryService from "../services/categoryService";
 import * as PersonService from "../services/personService";
 import * as AccountService from "../services/accountService";
+import * as SystemSettingService from "../services/systemSettingService";
 import { Account, Category, Person, Transaction } from "../models";
 import { Op, Sequelize, ValidationError, ForeignKeyConstraintError } from "sequelize";
 
@@ -376,6 +377,13 @@ export const bulkInsertTransactions = async (req: Request, res: Response) => {
       return res
         .status(400)
         .json({ message: "No valid transactions found." });
+    }
+
+    const maxBulkInsertSize = await SystemSettingService.getMaxBulkInsertSize();
+    if (validTransactions.length > maxBulkInsertSize) {
+      return res.status(400).json({
+        message: `Bulk insert is limited to ${maxBulkInsertSize} transactions per request.`,
+      });
     }
 
     // This endpoint calls Transaction.bulkCreate() directly rather than

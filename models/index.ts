@@ -8,6 +8,8 @@ import { Transaction, initTransactionModel } from "./transaction";
 import { TransactionTag, initTransactionTagModel } from "./transactiontag";
 import { User, initUserModel } from "./user";
 import { RefreshToken, initRefreshTokenModel } from "./refreshtoken";
+import { AuditLog, initAuditLogModel } from "./auditLog";
+import { SystemSetting, initSystemSettingModel } from "./systemSetting";
 import sequelize from "../config/sequelize";
 
 const initModels = (sequelize: Sequelize) => {
@@ -19,6 +21,8 @@ const initModels = (sequelize: Sequelize) => {
   initTransactionTagModel(sequelize);
   initUserModel(sequelize);
   initRefreshTokenModel(sequelize);
+  initAuditLogModel(sequelize);
+  initSystemSettingModel(sequelize);
 
   Category.associate({ Category, Transaction, User });
   Transaction.associate({ Category, Account, Person, Tag, User });
@@ -31,12 +35,15 @@ const initModels = (sequelize: Sequelize) => {
   Person.associate({ Transaction, User });
   User.associate({ RefreshToken });
   RefreshToken.associate({ User });
+  AuditLog.associate({ User });
+  SystemSetting.associate({ User });
 
   User.hasMany(Account, { foreignKey: "userId", as: "accounts" });
   User.hasMany(Category, { foreignKey: "userId", as: "categories" });
   User.hasMany(Person, { foreignKey: "userId", as: "persons" });
   User.hasMany(Tag, { foreignKey: "userId", as: "tags" });
   User.hasMany(Transaction, { foreignKey: "userId", as: "transactions" });
+  User.hasMany(AuditLog, { foreignKey: "actorUserId", as: "auditLogs" });
 
   TransactionTag.belongsTo(Transaction, {
     foreignKey: "transactionId",
@@ -58,4 +65,6 @@ export {
   TransactionTag,
   User,
   RefreshToken,
+  AuditLog,
+  SystemSetting,
 };

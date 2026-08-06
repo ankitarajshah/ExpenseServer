@@ -11,9 +11,11 @@ import accountRoutes from "./routes/accountRoutes";
 import transactionRoutes from "./routes/transactionRoutes";
 import tagRoutes from "./routes/tagRoutes";
 import authRoutes from "./routes/authRoutes";
+import adminRoutes from "./routes/adminRoutes";
 
 import { requestLogger } from "./middlewares/requestLogger";
 import { apiLimiter } from "./middlewares/rateLimiter";
+import { maintenanceMode } from "./middlewares/maintenanceMode";
 import { notFoundHandler } from "./middlewares/notFoundHandler";
 import { errorHandler } from "./middlewares/errorHandler";
 import { logger } from "./utils/logger";
@@ -78,11 +80,15 @@ const syncDatabase = async () => {
 };
 
 app.use("/api/auth", authRoutes);
-app.use("/api/tags", tagRoutes);
-app.use("/api/persons", personRoutes);
-app.use("/api/accounts", accountRoutes);
-app.use("/api/categories", categoryRoutes);
-app.use("/api/transactions", transactionRoutes);
+app.use("/api/admin", adminRoutes);
+// maintenanceMode is applied only to these 5 legacy resource routers, not
+// to /api/auth or /api/admin above — so an admin can always still log in
+// and flip it back off.
+app.use("/api/tags", maintenanceMode, tagRoutes);
+app.use("/api/persons", maintenanceMode, personRoutes);
+app.use("/api/accounts", maintenanceMode, accountRoutes);
+app.use("/api/categories", maintenanceMode, categoryRoutes);
+app.use("/api/transactions", maintenanceMode, transactionRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

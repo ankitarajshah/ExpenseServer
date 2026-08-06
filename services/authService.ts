@@ -8,6 +8,7 @@ import { AppError } from "../utils/AppError";
 import { signAccessToken, generateRefreshToken, hashToken } from "../utils/jwt";
 import { sendMail } from "../config/mailer";
 import { logger } from "../utils/logger";
+import * as SystemSettingService from "./systemSettingService";
 
 const SALT_ROUNDS = parseInt(process.env.BCRYPT_SALT_ROUNDS || "10", 10);
 const REFRESH_DAYS = parseInt(process.env.JWT_REFRESH_EXPIRES_IN_DAYS || "7", 10);
@@ -43,6 +44,10 @@ interface SessionMeta {
 }
 
 export const register = async (data: { name: string; email: string; password: string }) => {
+  if (!(await SystemSettingService.isRegistrationEnabled())) {
+    throw new AppError("Registration is currently disabled.", 403);
+  }
+
   const existing = await User.findOne({ where: { email: data.email } });
   if (existing) {
     throw new AppError("An account with this email already exists.", 409);
@@ -140,6 +145,13 @@ export const login = async (
     throw new AppError("Please verify your email before logging in.", 403);
   }
 
+  // Same placement logic as the isEmailVerified check above — only after
+  // the password has already been verified, so an attacker without the
+  // correct password never learns "this account exists but is deactivated."
+  if (!user.isActive) {
+    throw new AppError("This account has been deactivated.", 403);
+  }
+
   const accessToken = signAccessToken({ id: user.id, role: user.role });
   const { token: refreshToken, tokenHash } = generateRefreshToken();
   const days = data.rememberMe ? REFRESH_DAYS_REMEMBER : REFRESH_DAYS;
@@ -213,6 +225,16 @@ export const refresh = async (rawToken: string, meta: SessionMeta) => {
       return { outcome: "no-user" as const };
     }
 
+    // Deactivation-enforcement is normally handled by setUserActive(false)
+    // revoking every refresh token up front, so this branch should rarely
+    // fire — but that revoke sweep is the ONLY thing standing between a
+    // deactivated account and an indefinitely-refreshable session. Checking
+    // again here, on data already loaded for this request, costs nothing
+    // and removes the single-point-of-failure.
+    if (!user.isActive) {
+      return { outcome: "inactive" as const };
+    }
+
     // Rotate: revoke the presented token and issue a new one, preserving
     // the original session's remaining "remember me" duration rather than
     // resetting it back to the short default on every refresh.
@@ -254,6 +276,8 @@ export const refresh = async (rawToken: string, meta: SessionMeta) => {
       throw new AppError("Refresh token expired. Please log in again.", 401);
     case "no-user":
       throw new AppError("Account no longer exists.", 401);
+    case "inactive":
+      throw new AppError("This account has been deactivated.", 403);
     case "success":
       return result;
   }

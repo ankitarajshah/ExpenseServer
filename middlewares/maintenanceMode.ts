@@ -1,0 +1,13 @@
+import { Request, Response, NextFunction } from "express";
+import * as SystemSettingService from "../services/systemSettingService";
+import { AppError } from "../utils/AppError";
+
+// Applied only to the 5 legacy resource routers (accounts/categories/
+// persons/tags/transactions) in app.ts — never to /api/auth or /api/admin,
+// so an admin can always still log in and flip this back off.
+export const maintenanceMode = async (req: Request, res: Response, next: NextFunction) => {
+  if (await SystemSettingService.isMaintenanceModeEnabled()) {
+    return next(new AppError("Service temporarily unavailable for maintenance.", 503));
+  }
+  next();
+};

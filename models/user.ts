@@ -7,6 +7,7 @@ interface UserAttributes {
   email: string;
   passwordHash: string;
   role: "user" | "admin";
+  isActive: boolean;
   isEmailVerified: boolean;
   emailVerificationToken?: string | null;
   emailVerificationExpires?: Date | null;
@@ -21,6 +22,7 @@ interface UserCreationAttributes
     UserAttributes,
     | "id"
     | "role"
+    | "isActive"
     | "isEmailVerified"
     | "emailVerificationToken"
     | "emailVerificationExpires"
@@ -39,6 +41,7 @@ class User
   public email!: string;
   public passwordHash!: string;
   public role!: "user" | "admin";
+  public isActive!: boolean;
   public isEmailVerified!: boolean;
   public emailVerificationToken?: string | null;
   public emailVerificationExpires?: Date | null;
@@ -82,6 +85,11 @@ const initUserModel = (sequelizeInstance: typeof sequelize) => {
         type: DataTypes.ENUM("user", "admin"),
         allowNull: false,
         defaultValue: "user",
+      },
+      isActive: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true,
       },
       isEmailVerified: {
         type: DataTypes.BOOLEAN,
