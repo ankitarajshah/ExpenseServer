@@ -1,5 +1,6 @@
 import type { Transaction } from "sequelize";
 import { AuditLog } from "../models/auditLog";
+import { User } from "../models/user";
 
 interface RecordAuditLogInput {
   actorUserId: string;
@@ -54,6 +55,10 @@ export const list = async ({
     limit,
     offset,
     order: [["createdAt", "DESC"]],
+    // Without this, a caller only sees a raw actorUserId UUID — no way to
+    // show "who did this" without a separate lookup. `actor` is null when
+    // the account was later deleted (actorUserId's FK is ON DELETE SET NULL).
+    include: [{ model: User, as: "actor", attributes: ["id", "name", "email"] }],
   });
 
   return {
