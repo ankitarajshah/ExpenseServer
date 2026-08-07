@@ -11,6 +11,8 @@ import { RefreshToken, initRefreshTokenModel } from "./refreshtoken";
 import { AuditLog, initAuditLogModel } from "./auditLog";
 import { SystemSetting, initSystemSettingModel } from "./systemSetting";
 import { Budget, initBudgetModel } from "./budget";
+import { Goal, initGoalModel } from "./goal";
+import { GoalContribution, initGoalContributionModel } from "./goalContribution";
 import sequelize from "../config/sequelize";
 
 const initModels = (sequelize: Sequelize) => {
@@ -25,6 +27,8 @@ const initModels = (sequelize: Sequelize) => {
   initAuditLogModel(sequelize);
   initSystemSettingModel(sequelize);
   initBudgetModel(sequelize);
+  initGoalModel(sequelize);
+  initGoalContributionModel(sequelize);
 
   Category.associate({ Category, Transaction, User });
   Transaction.associate({ Category, Account, Person, Tag, User });
@@ -40,6 +44,8 @@ const initModels = (sequelize: Sequelize) => {
   AuditLog.associate({ User });
   SystemSetting.associate({ User });
   Budget.associate({ User, Category });
+  Goal.associate({ User });
+  GoalContribution.associate({ Goal, User });
 
   User.hasMany(Account, { foreignKey: "userId", as: "accounts" });
   User.hasMany(Category, { foreignKey: "userId", as: "categories" });
@@ -48,6 +54,8 @@ const initModels = (sequelize: Sequelize) => {
   User.hasMany(Transaction, { foreignKey: "userId", as: "transactions" });
   User.hasMany(AuditLog, { foreignKey: "actorUserId", as: "auditLogs" });
   User.hasMany(Budget, { foreignKey: "userId", as: "budgets" });
+  User.hasMany(Goal, { foreignKey: "userId", as: "goals" });
+  Goal.hasMany(GoalContribution, { foreignKey: "goalId", as: "contributions" });
 
   TransactionTag.belongsTo(Transaction, {
     foreignKey: "transactionId",
@@ -72,4 +80,6 @@ export {
   AuditLog,
   SystemSetting,
   Budget,
+  Goal,
+  GoalContribution,
 };
