@@ -1,5 +1,5 @@
 import { Category, CategoryCreationAttributes } from "../models/category";
-import { Transaction } from "../models";
+import { Transaction, Budget } from "../models";
 import { AppError } from "../utils/AppError";
 import sequelize from "../config/sequelize";
 
@@ -54,6 +54,38 @@ const computeCategoryLevel = async (
   );
 
   return (maxLevelRecord || 0) + 1;
+};
+
+// Returns `categoryId` itself plus every descendant subcategory id
+// (recursive, cycle-safe via a visited set — same BFS shape as the model's
+// updateDescendantLevels). Used by budgets: a budget on a parent category
+// should aggregate spending from its subcategories too, not just
+// transactions tagged with that exact category id.
+export const getDescendantCategoryIds = async (
+  categoryId: string,
+  userId: string
+): Promise<string[]> => {
+  const ids = [categoryId];
+  const visited = new Set<string>([categoryId]);
+  let frontier = [categoryId];
+
+  while (frontier.length > 0) {
+    const children = await Category.findAll({
+      where: { parentId: frontier, userId },
+      attributes: ["id"],
+    });
+
+    frontier = [];
+    for (const child of children) {
+      if (!visited.has(child.id)) {
+        visited.add(child.id);
+        ids.push(child.id);
+        frontier.push(child.id);
+      }
+    }
+  }
+
+  return ids;
 };
 
 export const getAllCategories = async (
@@ -378,6 +410,16 @@ export const deleteCategory = async (id: string, userId: string) => {
     if (referencingTransactions > 0) {
       throw new AppError(
         "This category is used by existing transactions and cannot be deleted.",
+        400
+      );
+    }
+
+    const referencingBudgets = await Budget.count({
+      where: { categoryId: id, userId },
+    });
+    if (referencingBudgets > 0) {
+      throw new AppError(
+        "This category is used by an existing budget and cannot be deleted.",
         400
       );
     }

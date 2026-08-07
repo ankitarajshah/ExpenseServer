@@ -2,9 +2,9 @@ import request from "supertest";
 import app from "../app";
 import { User } from "../models/user";
 import { RefreshToken } from "../models/refreshtoken";
-import { AuditLog } from "../models/auditLog";
 import { SystemSetting } from "../models/systemSetting";
 import { sendMail } from "../config/mailer";
+import { cleanupTestUsers } from "./testCleanup";
 
 const mockedSendMail = sendMail as jest.Mock;
 
@@ -52,13 +52,7 @@ const createAdmin = async (label: string): Promise<{ id: string; token: string }
 };
 
 beforeAll(async () => {
-  const users = await User.findAll({ where: {} });
-  const testUsers = users.filter((u) => u.email.endsWith("@example.com"));
-  for (const user of testUsers) {
-    await RefreshToken.destroy({ where: { userId: user.id } });
-    await AuditLog.destroy({ where: { actorUserId: user.id } });
-    await user.destroy();
-  }
+  await cleanupTestUsers();
   // Belt-and-suspenders reset in case a previous run crashed mid-test and
   // left maintenanceMode/registrationEnabled flipped.
   await SystemSetting.update({ value: false }, { where: { key: "maintenanceMode" } });

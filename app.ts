@@ -12,6 +12,7 @@ import transactionRoutes from "./routes/transactionRoutes";
 import tagRoutes from "./routes/tagRoutes";
 import authRoutes from "./routes/authRoutes";
 import adminRoutes from "./routes/adminRoutes";
+import budgetRoutes from "./routes/budgetRoutes";
 
 import { requestLogger } from "./middlewares/requestLogger";
 import { apiLimiter } from "./middlewares/rateLimiter";
@@ -89,6 +90,7 @@ app.use("/api/persons", maintenanceMode, personRoutes);
 app.use("/api/accounts", maintenanceMode, accountRoutes);
 app.use("/api/categories", maintenanceMode, categoryRoutes);
 app.use("/api/transactions", maintenanceMode, transactionRoutes);
+app.use("/api/budgets", maintenanceMode, budgetRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

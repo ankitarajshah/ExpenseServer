@@ -1,8 +1,7 @@
 import request from "supertest";
 import app from "../app";
-import { User } from "../models/user";
-import { RefreshToken } from "../models/refreshtoken";
 import { sendMail } from "../config/mailer";
+import { cleanupTestUsers } from "./testCleanup";
 
 const mockedSendMail = sendMail as jest.Mock;
 
@@ -32,12 +31,7 @@ beforeAll(async () => {
   // Same "clean up before, not after" reasoning as tests/auth.test.ts —
   // sidesteps cross-file afterAll ordering with tests/setup.ts closing the
   // shared Sequelize connection.
-  const users = await User.findAll({ where: {} });
-  const testUsers = users.filter((u) => u.email.endsWith("@example.com"));
-  for (const user of testUsers) {
-    await RefreshToken.destroy({ where: { userId: user.id } });
-    await user.destroy();
-  }
+  await cleanupTestUsers();
 });
 
 describe("Route gating", () => {

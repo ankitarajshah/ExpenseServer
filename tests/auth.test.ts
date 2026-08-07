@@ -1,8 +1,7 @@
 import request from "supertest";
 import app from "../app";
-import { User } from "../models/user";
-import { RefreshToken } from "../models/refreshtoken";
 import { sendMail } from "../config/mailer";
+import { cleanupTestUsers } from "./testCleanup";
 
 const mockedSendMail = sendMail as jest.Mock;
 
@@ -30,12 +29,7 @@ beforeAll(async () => {
   // cleaning up "before" sidesteps having to reason about hook-ordering
   // between this file's afterAll and tests/setup.ts's afterAll (which
   // closes the shared Sequelize connection).
-  const users = await User.findAll({ where: {} });
-  const testUsers = users.filter((u) => u.email.endsWith("@example.com"));
-  for (const user of testUsers) {
-    await RefreshToken.destroy({ where: { userId: user.id } });
-    await user.destroy();
-  }
+  await cleanupTestUsers();
 });
 
 describe("POST /api/auth/register", () => {
