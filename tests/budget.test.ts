@@ -108,6 +108,32 @@ describe("Budget creation", () => {
       .send({ name: "Groceries budget retry", amount: 3000, period: "monthly", categoryId });
     expect(retry.status).toBe(201);
   });
+
+  it("allows creating an inactive budget for the same category+period as an existing active one", async () => {
+    const user = await registerAndLogin("budget-dup-inactive");
+    const categoryId = await createCategory(user.token, "Rent");
+
+    const active = await request(app)
+      .post("/api/budgets")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send({ name: "Rent budget", amount: 20000, period: "monthly", categoryId });
+    expect(active.status).toBe(201);
+
+    // Creating a second budget for the same category+period is only a
+    // conflict if the new one is also active — an inactive (e.g. paused
+    // template) row can't violate the "one active budget" invariant.
+    const inactive = await request(app)
+      .post("/api/budgets")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send({
+        name: "Rent budget (paused draft)",
+        amount: 15000,
+        period: "monthly",
+        categoryId,
+        isActive: false,
+      });
+    expect(inactive.status).toBe(201);
+  });
 });
 
 describe("Progress calculation", () => {

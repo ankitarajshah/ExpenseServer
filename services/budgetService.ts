@@ -1,7 +1,8 @@
-import { Op } from "sequelize";
+import { Op, Transaction as DbTransaction } from "sequelize";
 import { Budget, BudgetPeriod } from "../models/budget";
-import { Category, Transaction } from "../models";
+import { Category, Transaction, User } from "../models";
 import { AppError } from "../utils/AppError";
+import sequelize from "../config/sequelize";
 import * as CategoryService from "./categoryService";
 
 interface BudgetInput {
@@ -107,7 +108,8 @@ const assertNoActiveDuplicate = async (
   userId: string,
   period: BudgetPeriod,
   categoryId: string | null | undefined,
-  excludeId?: string
+  excludeId: string | undefined,
+  transaction: DbTransaction
 ) => {
   const where: Record<string, unknown> = {
     userId,
@@ -119,7 +121,7 @@ const assertNoActiveDuplicate = async (
     where.id = { [Op.ne]: excludeId };
   }
 
-  const existing = await Budget.findOne({ where });
+  const existing = await Budget.findOne({ where, transaction });
   if (existing) {
     throw new AppError(
       "An active budget already exists for this category and period.",
@@ -133,15 +135,32 @@ export const createBudget = async (data: BudgetInput, userId: string) => {
     await assertCategoryOwnership(data.categoryId, userId);
   }
 
-  await assertNoActiveDuplicate(userId, data.period, data.categoryId);
+  const isActive = data.isActive ?? true;
 
-  return Budget.create({
-    userId,
-    name: data.name,
-    amount: data.amount,
-    period: data.period,
-    categoryId: data.categoryId ?? null,
-    isActive: data.isActive ?? true,
+  // Locking the caller's own User row for the duration of the check+create
+  // serializes concurrent budget mutations for this user — without it, two
+  // near-simultaneous requests (double-submit, client retry, two tabs) could
+  // both pass the "no active duplicate" check before either write commits,
+  // since there's no DB constraint backing the rule (see the comment above
+  // assertNoActiveDuplicate).
+  return sequelize.transaction(async (transaction) => {
+    await User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
+
+    if (isActive) {
+      await assertNoActiveDuplicate(userId, data.period, data.categoryId, undefined, transaction);
+    }
+
+    return Budget.create(
+      {
+        userId,
+        name: data.name,
+        amount: data.amount,
+        period: data.period,
+        categoryId: data.categoryId ?? null,
+        isActive,
+      },
+      { transaction }
+    );
   });
 };
 
@@ -170,28 +189,36 @@ export const updateBudget = async (
   data: Partial<BudgetInput>,
   userId: string
 ) => {
-  const budget = await Budget.findOne({ where: { id, userId } });
-  if (!budget) {
-    throw new AppError("Budget not found.", 404);
-  }
-
   if (data.categoryId) {
     await assertCategoryOwnership(data.categoryId, userId);
   }
 
-  const nextCategoryId = data.categoryId !== undefined ? data.categoryId : budget.categoryId;
-  const nextPeriod = data.period ?? budget.period;
-  const nextIsActive = data.isActive !== undefined ? data.isActive : budget.isActive;
+  // Same per-user row lock as createBudget — closes the same TOCTOU race
+  // for reactivating a budget (or switching one to a category+period that
+  // now collides with another active budget) concurrently with another
+  // create/update for the same user.
+  return sequelize.transaction(async (transaction) => {
+    await User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
 
-  // Only re-check the uniqueness rule if the resulting row would actually
-  // be an active budget on this category+period — no point rejecting a
-  // no-op or a deactivation against "itself."
-  if (nextIsActive) {
-    await assertNoActiveDuplicate(userId, nextPeriod, nextCategoryId, id);
-  }
+    const budget = await Budget.findOne({ where: { id, userId }, transaction });
+    if (!budget) {
+      throw new AppError("Budget not found.", 404);
+    }
 
-  await budget.update(data);
-  return budget;
+    const nextCategoryId = data.categoryId !== undefined ? data.categoryId : budget.categoryId;
+    const nextPeriod = data.period ?? budget.period;
+    const nextIsActive = data.isActive !== undefined ? data.isActive : budget.isActive;
+
+    // Only re-check the uniqueness rule if the resulting row would actually
+    // be an active budget on this category+period — no point rejecting a
+    // no-op or a deactivation against "itself."
+    if (nextIsActive) {
+      await assertNoActiveDuplicate(userId, nextPeriod, nextCategoryId, id, transaction);
+    }
+
+    await budget.update(data, { transaction });
+    return budget;
+  });
 };
 
 export const deleteBudget = async (id: string, userId: string) => {
