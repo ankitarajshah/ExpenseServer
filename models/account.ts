@@ -2,17 +2,33 @@ import { Model, DataTypes, Optional } from "sequelize";
 
 import sequelize from "../config/sequelize";
 
+export type AccountType = "cash" | "bank" | "credit_card";
+
 interface AccountAttributes {
   id: string;
   name: string;
-  accNumber: string;
+  accountType: AccountType;
+  accNumber: string | null;
+  openingBalance: number;
+  creditLimit: number | null;
+  paymentDueDay: number | null;
   userId: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
 
 interface AccountCreationAttributes
-  extends Optional<AccountAttributes, "id" | "createdAt" | "updatedAt"> {}
+  extends Optional<
+    AccountAttributes,
+    | "id"
+    | "accountType"
+    | "accNumber"
+    | "openingBalance"
+    | "creditLimit"
+    | "paymentDueDay"
+    | "createdAt"
+    | "updatedAt"
+  > {}
 
 export class Account
   extends Model<AccountAttributes, AccountCreationAttributes>
@@ -20,7 +36,11 @@ export class Account
 {
   public id!: string;
   public name!: string;
-  public accNumber!: string;
+  public accountType!: AccountType;
+  public accNumber!: string | null;
+  public openingBalance!: number;
+  public creditLimit!: number | null;
+  public paymentDueDay!: number | null;
   public userId!: string;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
@@ -37,7 +57,7 @@ export class Account
   }
 }
 
-export const initAccountModel = (sequelizeInstance: any) => {
+export const initAccountModel = (sequelizeInstance: typeof sequelize) => {
   Account.init(
     {
       id: {
@@ -50,9 +70,27 @@ export const initAccountModel = (sequelizeInstance: any) => {
         type: DataTypes.STRING,
         allowNull: false,
       },
+      accountType: {
+        type: DataTypes.ENUM("cash", "bank", "credit_card"),
+        allowNull: false,
+        defaultValue: "bank",
+      },
       accNumber: {
         type: DataTypes.STRING,
+        allowNull: true,
+      },
+      openingBalance: {
+        type: DataTypes.FLOAT,
         allowNull: false,
+        defaultValue: 0,
+      },
+      creditLimit: {
+        type: DataTypes.FLOAT,
+        allowNull: true,
+      },
+      paymentDueDay: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
       },
       userId: {
         type: DataTypes.UUID,

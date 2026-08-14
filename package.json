@@ -32,6 +32,7 @@
     "jsonwebtoken": "^9.0.3",
     "mysql2": "^3.11.3",
     "nodemailer": "^9.0.4",
+    "plaid": "^45.0.0",
     "sequelize": "^6.37.3",
     "sequelize-cli": "^6.6.2",
     "sequelize-typescript": "^2.1.6",

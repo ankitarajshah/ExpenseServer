@@ -1,22 +1,38 @@
-import { Transaction } from "../models/transaction";
+import { Transaction, TransactionAttributes } from "../models/transaction";
 import { Category } from "../models";
 import { TransactionTag } from "../models/transactiontag";
 import { Account } from "../models";
 import { Tag } from "../models";
 import { Person } from "../models";
-import { Op, UniqueConstraintError } from "sequelize";
+import { Op, UniqueConstraintError, ValidationError, ForeignKeyConstraintError } from "sequelize";
 import type { Transaction as SequelizeTransaction } from "sequelize";
 import sequelize from "../config/sequelize";
-interface UpdateTransactionData {
-  title: string;
-  date: string;
-  amount: number | null;
-  categoryId: string | null;
-  personId: string;
-  transactionType: string | null;
-  tags: string[];
-  accountId: string;
-  status: "completed" | "pending" | "later";
+
+// What the tag picker on the client actually sends per tag: an existing tag
+// selected from the dropdown (`value`/`id` set) or a freshly-typed new tag
+// title (`label` set, react-select's `__isNew__` flag on). Declared here
+// (not `string[]`) because that's what findOrCreateTagId/upsertTransactionTag
+// below actually destructure — a plain string never had `.value`/`.label`.
+export type TagInput = { value?: string; id?: string; label?: string };
+
+// Every field optional: the controller only conditionally includes
+// categoryId/personId (only when the client actually sent one), and this
+// function's own undefined-checks/keepIfUndefined below are what supply the
+// existing value otherwise — declaring these required didn't match how the
+// only caller actually uses this.
+export interface UpdateTransactionData {
+  title?: string;
+  // The controller passes either a raw date string from the request body, or
+  // (when the request didn't include one) the existing transaction's own
+  // Date instance straight through — both are valid `new Date(...)` inputs.
+  date?: string | Date;
+  amount?: number | null;
+  categoryId?: string | null;
+  personId?: string | null;
+  transactionType?: string | null;
+  tags?: TagInput[];
+  accountId?: string | null;
+  status?: "completed" | "pending" | "later";
 }
 interface GetTransactionsParams {
   order: [string, "ASC" | "DESC"];
@@ -34,7 +50,7 @@ export const createTransaction = async (
     categoryId?: string;
     personId?: string | null;
     transactionType?: string | null;
-    tags?: string[];
+    tags?: TagInput[];
     accountId?: string;
     status: "completed" | "pending" | "later";
   },
@@ -77,7 +93,7 @@ export const createTransaction = async (
     );
 
     if (tags && tags.length > 0) {
-      const tagData = tags.map((item: any) => {
+      const tagData = tags.map((item: TagInput) => {
         const isExistingTag =
           item.value?.includes("-") || item.id?.includes("-");
         return {
@@ -108,7 +124,11 @@ export const getTransactions = async ({
   order: [string, "ASC" | "DESC"];
   userId: string;
 }) => {
-  const filters: any = { userId };
+  // A `symbol` key (Op.and) gets set dynamically below, and the regex-driven
+  // query parsing produces one of several unrelated Sequelize operator
+  // shapes per field — a precise WhereOptions<Transaction> type would need
+  // to model every one of those combinations for no real safety gain here.
+  const filters: Record<string | symbol, unknown> = { userId };
 
   if (query) {
     const conditions = query
@@ -312,10 +332,15 @@ export const updateTransaction = async (
     const keepIfUndefined = <T>(incoming: T | undefined, existing: T): T =>
       incoming === undefined ? existing : incoming;
 
-    const updatedData: any = {
+    // Sequelize typed updatedData.date as Date, not the string updateData.date
+    // arrives as — `any` was masking that mismatch here (createTransaction
+    // already converts with `new Date(date)` for the same reason; this
+    // brings updateTransaction in line with it instead of relying on
+    // Sequelize's implicit string coercion for DATE columns).
+    const updatedData: Partial<TransactionAttributes> & { tags?: TagInput[] } = {
       title: keepIfUndefined(updateData.title, transaction.title),
       amount: keepIfUndefined(updateData.amount, transaction.amount),
-      date: updateData.date === undefined ? transaction.date : updateData.date,
+      date: updateData.date === undefined ? transaction.date : new Date(updateData.date),
       categoryId: keepIfUndefined(updateData.categoryId, transaction.categoryId),
       transactionType: keepIfUndefined(
         updateData.transactionType,
@@ -341,7 +366,7 @@ export const updateTransaction = async (
       });
 
       if (updateData.tags) {
-        const tagData = updateData.tags.map((item: any) => {
+        const tagData = updateData.tags.map((item: TagInput) => {
           const isExistingTag =
             item.value?.includes("-") || item.id?.includes("-");
           return {
@@ -362,6 +387,15 @@ export const updateTransaction = async (
       `Error updating transaction with ID ${transactionId}: `,
       error
     );
+    // Rewrapping unconditionally into a plain Error discarded Sequelize's
+    // ValidationError/ForeignKeyConstraintError types — the controller's
+    // isClientInputError(error) check relies on `instanceof` to tell a bad
+    // foreign key (400) apart from a genuine server failure (500), so those
+    // two must pass through unwrapped. createTransaction already does this
+    // correctly; this brings updateTransaction in line with it.
+    if (error instanceof ValidationError || error instanceof ForeignKeyConstraintError) {
+      throw error;
+    }
     throw new Error("Failed to update transaction");
   }
 };
@@ -485,10 +519,14 @@ export const deleteTransaction = async (
     });
     return { success: deletedCount > 0 };
   } catch (error) {
+    // Existence was already confirmed above, so anything thrown from here on
+    // is a genuine failure (DB constraint, connection error) — not another
+    // "not found" case. Swallowing it into the same {success:false} shape
+    // used for not-found made the controller report real 500s as a 404.
     console.error(
       `Failed to delete transaction with ID ${transactionId}: `,
       error
     );
-    return { success: false };
+    throw error;
   }
 };

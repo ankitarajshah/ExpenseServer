@@ -35,7 +35,7 @@ export class Tag
   }
 }
 
-export const initTagModel = (sequelizeInstance: any) => {
+export const initTagModel = (sequelizeInstance: typeof sequelize) => {
   Tag.init(
     {
       id: {

@@ -1,4 +1,3 @@
-
 import { Request, Response } from "express";
 import * as AccountService from "../services/accountService";
 import { AppError } from "../utils/AppError";
@@ -18,9 +17,35 @@ export const getAllAccount = async (req: Request, res: Response) => {
 
 export const createAccount = async (req: Request, res: Response) => {
   try {
-    const { name, accNumber } = req.body;
-    const account = await AccountService.createAccount(name, accNumber, req.user!.id);
+    const { name, accountType, accNumber, openingBalance, creditLimit, paymentDueDay } = req.body;
+    const account = await AccountService.createAccount(
+      { name, accountType, accNumber, openingBalance, creditLimit, paymentDueDay },
+      req.user!.id
+    );
     return res.status(201).json(account);
+  } catch (error: unknown) {
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    return res.status(500).json({
+      error: error instanceof Error ? error.message : "An unknown error occurred.",
+    });
+  }
+};
+
+export const updateAccount = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { name, accountType, accNumber, openingBalance, creditLimit, paymentDueDay } = req.body;
+    const account = await AccountService.updateAccount(id, req.user!.id, {
+      name,
+      accountType,
+      accNumber,
+      openingBalance,
+      creditLimit,
+      paymentDueDay,
+    });
+    return res.status(200).json(account);
   } catch (error: unknown) {
     if (error instanceof AppError) {
       return res.status(error.statusCode).json({ error: error.message });

@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import * as TransactionService from "../services/transactionService";
+import { TagInput, UpdateTransactionData as TransactionUpdatePayload } from "../services/transactionService";
 import * as CategoryService from "../services/categoryService";
 import * as PersonService from "../services/personService";
 import * as AccountService from "../services/accountService";
@@ -8,6 +9,11 @@ import { Account, Category, Person, Transaction } from "../models";
 import { Op, Sequelize, ValidationError, ForeignKeyConstraintError } from "sequelize";
 
 const ALLOWED_STATUSES = ["completed", "pending", "later"];
+// Transaction history can legitimately run larger than an admin user list,
+// so this is higher than adminController's MAX_LIMIT — but still bounded,
+// unlike before, where `size`/`limit` passed straight through to Sequelize's
+// `limit` with no ceiling (?size=5000000 forced a near-unbounded query).
+const MAX_TRANSACTIONS_LIMIT = 500;
 
 // Sequelize throws these for malformed input the route hasn't already
 // caught by hand (an invalid ENUM value slipping past validation, a
@@ -16,6 +22,28 @@ const ALLOWED_STATUSES = ["completed", "pending", "later"];
 // falling through to the generic 500 in each catch block below.
 const isClientInputError = (error: unknown): boolean =>
   error instanceof ValidationError || error instanceof ForeignKeyConstraintError;
+
+// `null`/undefined/"" must stay valid — TransactionForm's "Handle Later" flow
+// explicitly clears amount to null when deferring a transaction's details
+// (see handleMarkLater client-side). Only a *provided* non-positive value is
+// rejected. This was previously unchecked entirely: the client always
+// requires a positive amount before submitting, but a direct API call could
+// persist a negative or zero amount with nothing on the server to stop it.
+const isInvalidAmount = (amount: unknown): boolean => {
+  if (amount === undefined || amount === null || amount === "") return false;
+  const numericAmount = typeof amount === "number" ? amount : Number(amount);
+  return Number.isNaN(numericAmount) || numericAmount <= 0;
+};
+
+// personId/categoryId must be normalized to a single id BEFORE ownership is
+// checked, not after — checking ownership against a raw client-supplied
+// array (Sequelize treats `where: { id: [...] }` as an IN-clause) lets a
+// request pass validation because ONE element belongs to the caller while a
+// DIFFERENT element (e.g. another tenant's id) is the one actually written.
+// Normalizing first guarantees the id that's validated is exactly the id
+// that's persisted.
+const firstIfArray = <T>(value: T | T[] | undefined | null): T | undefined | null =>
+  Array.isArray(value) ? value[0] : value;
 interface CreateTransactionData {
   title: string;
   date: string;
@@ -23,7 +51,7 @@ interface CreateTransactionData {
   categoryId?: string | null;
   personId?: string | null;
   transactionType?: string | null;
-  tags?: string[];
+  tags?: TagInput[];
   accountId?: string;
   status: "completed" | "pending" | "later";
 }
@@ -35,7 +63,7 @@ interface UpdateTransactionData {
   categoryId: string | null;
   personId: string | null;
   transactionType: string | null;
-  tags: any;
+  tags?: TagInput[];
   accountId: string;
   status: "completed" | "pending" | "later";
 }
@@ -43,6 +71,21 @@ interface Filter {
   field: string;
   operator: string;
   value: string | number;
+}
+
+// One row of the raw client-supplied bulk-insert payload — deliberately
+// loose (every field optional, index signature) since this is validated
+// row-by-row below rather than trusted as already well-formed.
+interface BulkTransactionRow {
+  title?: string;
+  date?: string;
+  amount?: number | null;
+  categoryId?: string | null;
+  accountId?: string | null;
+  personId?: string | null;
+  transactionType?: string | null;
+  status?: "completed" | "pending" | "later";
+  [key: string]: unknown;
 }
 
 export const createTransaction = async (req: Request, res: Response) => {
@@ -80,6 +123,12 @@ export const createTransaction = async (req: Request, res: Response) => {
       });
     }
 
+    if (isInvalidAmount(amount)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Amount must be a positive number." });
+    }
+
     const accountIdString = Array.isArray(accountId) ? accountId[0] : accountId;
 
     const tagsArray = Array.isArray(tags) ? tags : tags ? [tags] : [];
@@ -101,8 +150,9 @@ export const createTransaction = async (req: Request, res: Response) => {
       }
     }
 
-    if (personId) {
-      const person = await PersonService.getPersonById(personId, userId);
+    const personIdString = firstIfArray(personId);
+    if (personIdString) {
+      const person = await PersonService.getPersonById(personIdString, userId);
       if (!person) {
         return res
           .status(400)
@@ -132,7 +182,7 @@ export const createTransaction = async (req: Request, res: Response) => {
           transactionCategoryId.length > 0
             ? transactionCategoryId[0]
             : undefined,
-        personId,
+        personId: personIdString,
         tags: tagsArray,
         accountId: accountIdString,
       },
@@ -167,7 +217,9 @@ export const getTransactions = async (req: Request, res: Response) => {
     const page =
       !Number.isNaN(pageAsNumber) && pageAsNumber > 0 ? pageAsNumber : 1;
     const size =
-      !Number.isNaN(sizeAsNumber) && sizeAsNumber > 0 ? sizeAsNumber : 10;
+      !Number.isNaN(sizeAsNumber) && sizeAsNumber > 0
+        ? Math.min(sizeAsNumber, MAX_TRANSACTIONS_LIMIT)
+        : 10;
 
     const result = await TransactionService.getTransactions({
       order,
@@ -226,6 +278,9 @@ export const updateTransaction = async (req: Request, res: Response) => {
     status,
   }: UpdateTransactionData = req.body;
   const userId = req.user!.id;
+  const accountIdValue = firstIfArray(accountId);
+  const personIdValue = firstIfArray(personId);
+  const categoryIdValue = firstIfArray(categoryId);
 
   try {
     const existingTransaction = await TransactionService.getTransactionById(
@@ -245,6 +300,12 @@ export const updateTransaction = async (req: Request, res: Response) => {
       });
     }
 
+    if (isInvalidAmount(amount)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Amount must be a positive number." });
+    }
+
     // `=== undefined` (not `??`) is deliberate: `??` treats an explicit
     // `null` from the client the same as a field that was never sent,
     // silently reverting it back to the existing value — making it
@@ -252,7 +313,7 @@ export const updateTransaction = async (req: Request, res: Response) => {
     // accountId) via update. TransactionForm's "Handle Later" path sends
     // e.g. `amount: formData.amount || null` intending to clear it, but
     // the old value always won instead.
-    const updatedTransactionData: any = {
+    const updatedTransactionData: TransactionUpdatePayload = {
       title: title === undefined ? existingTransaction.title : title,
       amount: amount === undefined ? existingTransaction.amount : amount,
       date: date ? new Date(date) : existingTransaction.date,
@@ -262,36 +323,48 @@ export const updateTransaction = async (req: Request, res: Response) => {
           : transactionType,
       status: status || existingTransaction.status,
       accountId:
-        accountId === undefined ? existingTransaction.accountId : accountId,
+        accountIdValue === undefined ? existingTransaction.accountId : accountIdValue,
       tags,
     };
     if (status === "later") {
       updatedTransactionData.status = "later";
     }
-    if (personId) {
-      const personExists = await PersonService.getPersonById(personId, userId);
-      if (!personExists) {
-        return res
-          .status(400)
-          .json({ success: false, message: "Invalid person ID" });
+    // `!== undefined` (not truthy) so an explicit `null` clears the field —
+    // same reasoning as the amount/transactionType/accountId fields above —
+    // and only a real (non-null) id ever reaches the ownership check, so a
+    // client can't smuggle a different id past validation via an array.
+    if (personIdValue !== undefined) {
+      if (personIdValue !== null) {
+        const personExists = await PersonService.getPersonById(personIdValue, userId);
+        if (!personExists) {
+          return res
+            .status(400)
+            .json({ success: false, message: "Invalid person ID" });
+        }
       }
-      updatedTransactionData.personId = personId;
+      updatedTransactionData.personId = personIdValue;
     }
 
-    if (categoryId) {
-      const categoryExists = await CategoryService.getCategoryById(categoryId, userId);
-      if (!categoryExists) {
-        return res
-          .status(400)
-          .json({ success: false, message: "Category not found" });
+    if (categoryIdValue !== undefined) {
+      if (categoryIdValue !== null) {
+        const categoryExists = await CategoryService.getCategoryById(categoryIdValue, userId);
+        if (!categoryExists) {
+          return res
+            .status(400)
+            .json({ success: false, message: "Category not found" });
+        }
       }
-      updatedTransactionData.categoryId = categoryId;
+      updatedTransactionData.categoryId = categoryIdValue;
     }
 
     // Same cross-tenant guard as createTransaction — validate a newly
     // supplied accountId belongs to this user before letting it through.
-    if (accountId !== undefined && accountId !== existingTransaction.accountId) {
-      const accountExists = await AccountService.getAccountById(accountId, userId);
+    if (
+      accountIdValue !== undefined &&
+      accountIdValue !== null &&
+      accountIdValue !== existingTransaction.accountId
+    ) {
+      const accountExists = await AccountService.getAccountById(accountIdValue, userId);
       if (!accountExists) {
         return res
           .status(400)
@@ -367,11 +440,20 @@ export const bulkInsertTransactions = async (req: Request, res: Response) => {
     }
 
     const userId = req.user!.id;
-    const validTransactions = transactions
-      .filter((transaction: any) => transaction.title && transaction.date)
+    const validTransactions = (transactions as BulkTransactionRow[])
+      .filter(
+        (transaction): transaction is BulkTransactionRow & { title: string; date: string } =>
+          Boolean(transaction.title && transaction.date) && !isInvalidAmount(transaction.amount)
+      )
       // `userId` last so it always wins over anything a client tried to set
-      // per-row — ownership is server-decided, never client-supplied.
-      .map((transaction: any) => ({ ...transaction, userId }));
+      // per-row — ownership is server-decided, never client-supplied. `date`
+      // converted and `status` defaulted the same way createTransaction already does.
+      .map((transaction) => ({
+        ...transaction,
+        date: new Date(transaction.date),
+        status: transaction.status || "pending",
+        userId,
+      }));
 
     if (validTransactions.length === 0) {
       return res
@@ -397,7 +479,7 @@ export const bulkInsertTransactions = async (req: Request, res: Response) => {
       Array.from(
         new Set(
           validTransactions
-            .map((t: any) => t[field])
+            .map((t) => t[field])
             .filter((id: unknown): id is string => typeof id === "string" && id.length > 0)
         )
       );
@@ -425,7 +507,7 @@ export const bulkInsertTransactions = async (req: Request, res: Response) => {
     const ownedPersonIds = new Set(ownedPersons.map((p) => p.id));
 
     const hasInvalidReference = validTransactions.some(
-      (t: any) =>
+      (t) =>
         (t.accountId && !ownedAccountIds.has(t.accountId)) ||
         (t.categoryId && !ownedCategoryIds.has(t.categoryId)) ||
         (t.personId && !ownedPersonIds.has(t.personId))

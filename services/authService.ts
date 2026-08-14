@@ -110,9 +110,16 @@ export const verifyEmail = async (token: string) => {
     throw new AppError("Invalid or expired verification link.", 400);
   }
 
+  // Deliberately NOT clearing emailVerificationToken/Expires here. This is a
+  // GET route, so mail clients/security gateways that prefetch links can (and
+  // do) consume it before the real user clicks — clearing the token on first
+  // use meant that prefetch left the real user with a 400 "invalid or expired
+  // link" on the exact link they were emailed. Leaving the token valid until
+  // its natural expiry makes a repeat visit idempotent instead: it re-matches,
+  // re-sets isEmailVerified (already true — a no-op), and returns success
+  // both times. Unlike a password-reset token, replaying this isn't a
+  // meaningful risk — the only state it can set is a boolean already true.
   user.isEmailVerified = true;
-  user.emailVerificationToken = null;
-  user.emailVerificationExpires = null;
   await user.save();
 
   return toSafeUser(user);

@@ -35,7 +35,7 @@ export class Person
   }
 }
 
-export const initPersonModel = (sequelizeInstance: any) => {
+export const initPersonModel = (sequelizeInstance: typeof sequelize) => {
   Person.init(
     {
       id: {

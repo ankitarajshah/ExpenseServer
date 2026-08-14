@@ -13,6 +13,8 @@ import { SystemSetting, initSystemSettingModel } from "./systemSetting";
 import { Budget, initBudgetModel } from "./budget";
 import { Goal, initGoalModel } from "./goal";
 import { GoalContribution, initGoalContributionModel } from "./goalContribution";
+import { PlaidItem, initPlaidItemModel } from "./plaidItem";
+import { PlaidTransaction, initPlaidTransactionModel } from "./plaidTransaction";
 import sequelize from "../config/sequelize";
 
 const initModels = (sequelize: Sequelize) => {
@@ -29,6 +31,8 @@ const initModels = (sequelize: Sequelize) => {
   initBudgetModel(sequelize);
   initGoalModel(sequelize);
   initGoalContributionModel(sequelize);
+  initPlaidItemModel(sequelize);
+  initPlaidTransactionModel(sequelize);
 
   Category.associate({ Category, Transaction, User });
   Transaction.associate({ Category, Account, Person, Tag, User });
@@ -46,6 +50,8 @@ const initModels = (sequelize: Sequelize) => {
   Budget.associate({ User, Category });
   Goal.associate({ User });
   GoalContribution.associate({ Goal, User });
+  PlaidItem.associate({ User, PlaidTransaction });
+  PlaidTransaction.associate({ User, PlaidItem });
 
   User.hasMany(Account, { foreignKey: "userId", as: "accounts" });
   User.hasMany(Category, { foreignKey: "userId", as: "categories" });
@@ -56,6 +62,7 @@ const initModels = (sequelize: Sequelize) => {
   User.hasMany(Budget, { foreignKey: "userId", as: "budgets" });
   User.hasMany(Goal, { foreignKey: "userId", as: "goals" });
   Goal.hasMany(GoalContribution, { foreignKey: "goalId", as: "contributions" });
+  User.hasMany(PlaidItem, { foreignKey: "userId", as: "plaidItems" });
 
   TransactionTag.belongsTo(Transaction, {
     foreignKey: "transactionId",
@@ -82,4 +89,6 @@ export {
   Budget,
   Goal,
   GoalContribution,
+  PlaidItem,
+  PlaidTransaction,
 };

@@ -3,7 +3,10 @@ import sequelize from "../config/sequelize";
 interface CategoryAttributes {
   id: string;
   name: string;
-  parentId?: string;
+  // Nullable at the DB level (a top-level category has no parent) — `string
+  // | undefined` alone doesn't let a query express "IS NULL" (only "omit
+  // this field"), which is what a top-level-scoped lookup actually needs.
+  parentId?: string | null;
   level: number;
   userId: string;
   createdAt?: Date;
@@ -20,7 +23,7 @@ class Category
 {
   public id!: string;
   public name!: string;
-  public parentId?: string;
+  public parentId?: string | null;
   public level!: number;
   public userId!: string;
   public readonly createdAt!: Date;

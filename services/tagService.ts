@@ -79,8 +79,15 @@ export const updateTag = async (
   tagData: Partial<TagCreationAttributes>,
   userId: string
 ): Promise<Tag | null> => {
+  // Strip id/userId from the client-supplied body before writing — same
+  // "ownership is server-decided" rule createTag already follows. Without
+  // this, a client could include userId in the PUT body and reassign the
+  // tag to a different tenant even though the WHERE clause still matches
+  // (the row is found via the caller's own userId, but the SET clause would
+  // then overwrite it with whatever userId the client sent).
+  const { id: _ignoredId, userId: _ignoredUserId, ...safeTagData } = tagData;
   try {
-    const [updated] = await Tag.update(tagData, {
+    const [updated] = await Tag.update(safeTagData, {
       where: { id: tagId, userId },
     });
     if (updated) {

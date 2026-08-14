@@ -65,6 +65,13 @@ const calculateProgress = async (
     userId,
     date: { [Op.between]: [start, end] },
     status: { [Op.in]: ["completed", "pending"] },
+    // A budget tracks spending, not cash flow — without this, an income
+    // (Credit) transaction recorded under a budgeted category (a refund, a
+    // paycheck) got summed straight into "spent" alongside real expenses.
+    // Excluding "Credit" rather than requiring exactly "Debit": transactionType
+    // is optional (only required client-side when a person is attached), so
+    // an ordinary untyped expense — the common case — has to still count.
+    [Op.or]: [{ transactionType: { [Op.ne]: "Credit" } }, { transactionType: null }],
   };
 
   if (budget.categoryId) {

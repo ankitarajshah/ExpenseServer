@@ -12,9 +12,12 @@ interface TransactionAttributes {
   date: Date;
   transactionType: string | null;
   status: "completed" | "pending" | "later";
-  categoryId?: string;
-  accountId?: string;
-  personId?: string;
+  // All three are nullable at the DB level (allowNull: true) and
+  // updateTransaction relies on being able to explicitly clear each one back
+  // to null, not just omit it — string-only here would silently disallow that.
+  categoryId?: string | null;
+  accountId?: string | null;
+  personId?: string | null;
   userId: string;
   createdAt?: Date;
   updatedAt?: Date;
@@ -38,9 +41,9 @@ class Transaction
   public date!: Date;
   public transactionType!: string | null;
   public status!: "completed" | "pending" | "later";
-  public categoryId?: string;
-  public accountId?: string;
-  public personId?: string;
+  public categoryId?: string | null;
+  public accountId?: string | null;
+  public personId?: string | null;
   public userId!: string;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
@@ -69,7 +72,7 @@ class Transaction
     });
   }
 
-  static validateCreation(values: any) {
+  static validateCreation(values: Pick<TransactionAttributes, "title" | "date">) {
     if (!values.title) {
       throw new Error("Title is required");
     }
@@ -78,14 +81,14 @@ class Transaction
     }
   }
 
-  static validateUpdate(values: any) {
+  static validateUpdate(values: Pick<TransactionAttributes, "title" | "date">) {
     if (!values.title || !values.date) {
       throw new Error("All fields are required for update");
     }
   }
 }
 
-const initTransactionModel = (sequelizeInstance: any) => {
+const initTransactionModel = (sequelizeInstance: typeof sequelize) => {
   Transaction.init(
     {
       id: {
@@ -165,4 +168,4 @@ const initTransactionModel = (sequelizeInstance: any) => {
   );
 };
 
-export { Transaction, initTransactionModel };
+export { Transaction, initTransactionModel, TransactionAttributes, TransactionCreationAttributes };

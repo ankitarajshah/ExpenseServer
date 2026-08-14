@@ -20,6 +20,9 @@ export const getTags = async (req: Request, res: Response) => {
     const tags = await TagService.getAllTags(req.user!.id);
     res.status(200).json(tags);
   } catch (error) {
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({ message: error.message });
+    }
     res.status(500).json({ message: (error as Error).message });
   }
 };
@@ -33,6 +36,9 @@ export const getTagById = async (req: Request, res: Response) => {
     }
     res.status(200).json(tag);
   } catch (error) {
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({ message: error.message });
+    }
     res.status(500).json({ message: (error as Error).message });
   }
 };
@@ -47,6 +53,9 @@ export const updateTag = async (req: Request, res: Response) => {
     }
     res.status(200).json(updatedTag);
   } catch (error) {
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({ message: error.message });
+    }
     res.status(500).json({ message: (error as Error).message });
   }
 };
@@ -60,6 +69,9 @@ export const deleteTag = async (req: Request, res: Response) => {
     }
     res.status(204).send();
   } catch (error) {
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({ message: error.message });
+    }
     res.status(500).json({ message: (error as Error).message });
   }
 };

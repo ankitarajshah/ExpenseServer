@@ -36,7 +36,7 @@ class TransactionTag
   }
 }
 
-const initTransactionTagModel = (sequelizeInstance: any) => {
+const initTransactionTagModel = (sequelizeInstance: typeof sequelize) => {
   TransactionTag.init(
     {
       id: {

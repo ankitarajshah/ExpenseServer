@@ -3,6 +3,44 @@ import { Transaction, Budget } from "../models";
 import { AppError } from "../utils/AppError";
 import sequelize from "../config/sequelize";
 
+const MAX_CATEGORY_NAME_LENGTH = 100;
+
+// Neither the model (no `unique` index) nor the controller enforce this —
+// only the client's own in-memory duplicate check did, which a second tab
+// or a direct API call bypasses entirely. Scoped by (userId, parentId), not
+// globally, since e.g. a top-level "Food" and a "Food" subcategory under
+// "Restaurants" are legitimately different real-world categories.
+const assertUniqueName = async (
+  name: string,
+  parentId: string | null | undefined,
+  userId: string,
+  excludeId?: string
+) => {
+  const existing = await Category.findOne({
+    where: { name, parentId: parentId ?? null, userId },
+  });
+  if (existing && existing.id !== excludeId) {
+    throw new AppError("A category with this name already exists here.", 400);
+  }
+};
+
+// Trimmed, bounded, and never empty-after-trim — the controller's own
+// `!name` check only catches a fully-empty string, not `"   "` or names long
+// enough to be a paste-error.
+const normalizeName = (name: string): string => {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    throw new AppError("Category name cannot be blank.", 400);
+  }
+  if (trimmed.length > MAX_CATEGORY_NAME_LENGTH) {
+    throw new AppError(
+      `Category name cannot be longer than ${MAX_CATEGORY_NAME_LENGTH} characters.`,
+      400
+    );
+  }
+  return trimmed;
+};
+
 export interface CategoryHierarchy {
   id: string;
   name: string;
@@ -241,6 +279,8 @@ export const createCategory = async (
   if (!categoryData.name) {
     throw new AppError("Name is required to create a category.", 400);
   }
+  const name = normalizeName(categoryData.name);
+  await assertUniqueName(name, categoryData.parentId, userId);
 
   try {
     // Scoped by userId — a parentId belonging to another tenant is treated
@@ -257,8 +297,11 @@ export const createCategory = async (
 
     // `userId` last so it always wins over anything a client tried to set
     // in the request body — ownership is server-decided, never client-supplied.
+    // `name` overridden with the trimmed version so a leading/trailing-space
+    // variant can't slip past assertUniqueName's exact-match check above.
     const category = await Category.create({
       ...categoryData,
+      name,
       level,
       userId,
     } as CategoryCreationAttributes);
@@ -337,47 +380,62 @@ export const updateCategory = async (
         throw new AppError("A category cannot be its own parent.", 400);
       }
 
-      const parentCategory = await Category.findOne({
-        where: { id: categoryData.parentId, userId },
-      });
+      // Explicit null means "make this a top-level category" — there's no
+      // parent to look up or walk ancestors from. Previously this fell
+      // through to the lookup below regardless, which searched for a
+      // category with id=null, always failed, and rejected the move to
+      // top-level with a false "invalid parent category" error.
+      if (categoryData.parentId === null) {
+        categoryData.level = 1;
+      } else {
+        const parentCategory = await Category.findOne({
+          where: { id: categoryData.parentId, userId },
+        });
 
-      if (!parentCategory) {
-        throw new AppError(
-          "Invalid parent category. Please provide a valid parent category ID.",
-          400
-        );
-      }
-
-      // Prevent circular references: walk up the ancestor chain of the
-      // proposed new parent and reject if the category being updated is
-      // found among its own ancestors (which would create a cycle). Scoped
-      // by userId at each step for the same cross-tenant-leak reason as
-      // the model hooks.
-      const visited = new Set<string>([parentCategory.id]);
-      let ancestorId: string | null | undefined = parentCategory.parentId;
-      while (ancestorId) {
-        if (ancestorId === id) {
+        if (!parentCategory) {
           throw new AppError(
-            "Invalid parent category. This change would create a circular category reference.",
+            "Invalid parent category. Please provide a valid parent category ID.",
             400
           );
         }
-        if (visited.has(ancestorId)) {
-          // Existing corrupted cycle in the data; stop walking rather than loop forever.
-          break;
-        }
-        visited.add(ancestorId);
-        const ancestor: Category | null = await Category.findOne({
-          where: { id: ancestorId, userId },
-        });
-        if (!ancestor) {
-          break;
-        }
-        ancestorId = ancestor.parentId;
-      }
 
-      const newLevel = await computeCategoryLevel(categoryData.parentId, userId);
-      categoryData.level = newLevel;
+        // Prevent circular references: walk up the ancestor chain of the
+        // proposed new parent and reject if the category being updated is
+        // found among its own ancestors (which would create a cycle). Scoped
+        // by userId at each step for the same cross-tenant-leak reason as
+        // the model hooks.
+        const visited = new Set<string>([parentCategory.id]);
+        let ancestorId: string | null | undefined = parentCategory.parentId;
+        while (ancestorId) {
+          if (ancestorId === id) {
+            throw new AppError(
+              "Invalid parent category. This change would create a circular category reference.",
+              400
+            );
+          }
+          if (visited.has(ancestorId)) {
+            // Existing corrupted cycle in the data; stop walking rather than loop forever.
+            break;
+          }
+          visited.add(ancestorId);
+          const ancestor: Category | null = await Category.findOne({
+            where: { id: ancestorId, userId },
+          });
+          if (!ancestor) {
+            break;
+          }
+          ancestorId = ancestor.parentId;
+        }
+
+        categoryData.level = await computeCategoryLevel(categoryData.parentId, userId);
+      }
+    }
+
+    if (categoryData.name !== undefined) {
+      categoryData.name = normalizeName(categoryData.name);
+      const effectiveParentId =
+        categoryData.parentId !== undefined ? categoryData.parentId : category.parentId;
+      await assertUniqueName(categoryData.name, effectiveParentId, userId, id);
     }
 
     await category.update(categoryData);
